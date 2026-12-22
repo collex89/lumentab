@@ -1,43 +1,36 @@
-import { PGlite } from '@electric-sql/pglite';
-import { PGLiteSocketServer } from '@electric-sql/pglite-socket';
 import { afterAll, beforeAll, beforeEach, expect, test, vi } from 'vitest';
-import type { Transactions } from './chain.js';
 import type { Payment } from './classify.js';
 import { indexTransactions, type ChainReader } from './indexer.js';
-import { Store } from './store.js';
-import { AGENT, channels, demoPayments, loadTransaction, SELLER } from './testing/fixtures.js';
+import type { Store } from './store.js';
+import {
+  AGENT,
+  demoChain,
+  demoTransactions as transactions,
+  SELLER,
+  startTestDatabase,
+  type TestDatabase,
+} from './testing/database.js';
 
-// Real Postgres, compiled to WebAssembly and reached over a socket like any other server.
-const database = new PGlite();
-const server = new PGLiteSocketServer({ db: database, port: 0, maxConnections: 10 });
+let database: TestDatabase;
 let store: Store;
 
 beforeAll(async () => {
-  await server.start();
-  store = new Store(`postgres://postgres@${server.getServerConn()}/postgres?sslmode=disable`);
-  await store.migrate();
+  database = await startTestDatabase();
+  store = database.store;
 }, 30_000);
 
-afterAll(async () => {
-  await store.close();
-  await server.stop();
-  await database.close();
-});
+afterAll(() => database.stop());
 
 beforeEach(async () => {
-  await database.exec('truncate payments, channels, indexer_progress');
+  await database.clear();
 });
 
-const demoHashes = demoPayments.map(({ hash }) => hash);
-const transactions: Transactions = new Map(
-  demoHashes.map((hash) => [hash, loadTransaction(hash).events]),
-);
 const chain = {
-  readTransaction: vi.fn(async (hash: string) => loadTransaction(hash).shape),
-  readChannel: vi.fn(async (address: string) => channels.get(address) ?? null),
+  readTransaction: demoChain.readTransaction,
+  readChannel: vi.fn(demoChain.readChannel),
 } satisfies ChainReader;
 
-const rows = async (sql: string) => (await database.query<Record<string, unknown>>(sql)).rows;
+const rows = (sql: string) => database.rows(sql);
 
 const plainPayment = (eventId: string, ageHours: number): Payment => ({
   eventId,

@@ -20,5 +20,8 @@
     "@electric-sql/pglite": "^0.6.3",
     "@electric-sql/pglite-socket": "^0.3.4",
     "@types/pg": "^8.23.1"
+  },
+  "exports": {
+    "./testing": "./src/testing/database.ts"
   }
 }

@@ -1,0 +1,61 @@
+/** The API's responses, shared with the web app. Amounts are USDC as decimal strings. */
+
+export type Protocol = 'x402' | 'mpp_charge' | 'mpp_session';
+
+/** `likely` means the transaction has the protocol's shape but carries no proof of it. */
+export type Certainty = 'confirmed' | 'likely';
+
+export interface Tag {
+  protocol: Protocol;
+  certainty: Certainty;
+}
+
+export interface Total {
+  amount: string;
+  payments: number;
+}
+
+export interface DayTotal extends Total {
+  /** A UTC date, YYYY-MM-DD. */
+  day: string;
+  tags: (Tag & Total)[];
+}
+
+export interface ServiceTotal extends Total {
+  /** The address that was paid. Service names aren't on-chain. */
+  address: string;
+  tags: Tag[];
+  lastPaidAt: string;
+}
+
+export interface StatementPayment extends Tag {
+  id: string;
+  paidAt: string;
+  amount: string;
+  service: string;
+  /** The one-way channel an MPP session was paid from. */
+  channel: string | null;
+  txHash: string;
+}
+
+export interface PaymentPage {
+  /** Newest first. */
+  payments: StatementPayment[];
+  /** Pass as `before` to get the next page. Null on the last page. */
+  nextBefore: string | null;
+}
+
+export interface Statement extends PaymentPage {
+  address: string;
+  total: Total;
+  firstPaidAt: string | null;
+  lastPaidAt: string | null;
+  /** Oldest first. Days without payments are left out. */
+  byDay: DayTotal[];
+  /** Largest amount first. */
+  byService: ServiceTotal[];
+  /** Largest amount first. */
+  byTag: (Tag & Total)[];
+  /** The period LumenTab has indexed, for every agent. Null while the database is empty. */
+  coverage: { from: string; to: string } | null;
+}
