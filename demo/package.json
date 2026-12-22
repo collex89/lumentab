@@ -4,11 +4,22 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "balances": "tsx --env-file-if-exists=../.env src/balances.ts",
-    "build": "tsc",
-    "typecheck": "tsc --noEmit"
+    "x402": "tsx --env-file-if-exists=../.env agent-x402.ts",
+    "mpp-charge": "tsx --env-file-if-exists=../.env agent-mpp-charge.ts",
+    "mpp-session": "tsx --env-file-if-exists=../.env agent-mpp-session.ts",
+    "verify-hashes": "tsx --env-file-if-exists=../.env verify-hashes.ts",
+    "balances": "tsx --env-file-if-exists=../.env balances.ts",
+    "typecheck": "tsc"
   },
   "dependencies": {
-    "@stellar/stellar-sdk": "17.4.0"
+    "@stellar/mpp": "0.7.1",
+    "@stellar/stellar-sdk": "16.4.1",
+    "@x402/core": "2.35.0",
+    "@x402/fastify": "2.35.0",
+    "@x402/fetch": "2.35.0",
+    "@x402/stellar": "2.35.0",
+    "fastify": "^5.12.10",
+    "mppx": "^0.6.29",
+    "viem": "~2.51.0"
   }
 }

@@ -1,4 +1,57 @@
 {
   "network": "testnet",
-  "payments": []
+  "payments": [
+    {
+      "type": "x402",
+      "hash": "32a1fc61b899ab1c6fe328f3481deb66503250f2f293e3dca0299530fa25b251",
+      "amount": "0.01",
+      "from": "GC4MNLRDZ4NIA4JOCA3FRDH6NYOUVREUS54JUCMJH4TI73BR7ALS5CMQ",
+      "to": "GD4FCMFRRRMZTJHVQUPNBW3PHAZ3QBWOK4S5VM6HXT5UNSVUH47O4BQI",
+      "service": "/quote"
+    },
+    {
+      "type": "x402",
+      "hash": "1cf4ce26e2008077911745d0fdea8ad56b3332fd7c4483c373521b2ecf30654b",
+      "amount": "0.50",
+      "from": "GC4MNLRDZ4NIA4JOCA3FRDH6NYOUVREUS54JUCMJH4TI73BR7ALS5CMQ",
+      "to": "GD4FCMFRRRMZTJHVQUPNBW3PHAZ3QBWOK4S5VM6HXT5UNSVUH47O4BQI",
+      "service": "/report"
+    },
+    {
+      "type": "mpp_charge",
+      "hash": "e86636e9d1d638b6359a3a146365d398ac340501788a5b92fc67fc55c98c1d96",
+      "amount": "0.01",
+      "from": "GC4MNLRDZ4NIA4JOCA3FRDH6NYOUVREUS54JUCMJH4TI73BR7ALS5CMQ",
+      "to": "GD4FCMFRRRMZTJHVQUPNBW3PHAZ3QBWOK4S5VM6HXT5UNSVUH47O4BQI",
+      "service": "/summary"
+    },
+    {
+      "type": "mpp_session",
+      "channel": "CB25XD6V7DWMLKR7TR7NWNBAKXPY64KMMNQQ55UJO5TLXYAFPVFMY2GL",
+      "service": "/tick",
+      "event": "open",
+      "hash": "8fee7ba66306f0ab3d183aed0bcd765b66a0e473d7733f638558c820bdd65700",
+      "amount": "0.10",
+      "from": "GC4MNLRDZ4NIA4JOCA3FRDH6NYOUVREUS54JUCMJH4TI73BR7ALS5CMQ",
+      "to": "CB25XD6V7DWMLKR7TR7NWNBAKXPY64KMMNQQ55UJO5TLXYAFPVFMY2GL"
+    },
+    {
+      "type": "mpp_session",
+      "channel": "CB25XD6V7DWMLKR7TR7NWNBAKXPY64KMMNQQ55UJO5TLXYAFPVFMY2GL",
+      "service": "/tick",
+      "event": "close",
+      "hash": "963b3689e37d5a4422630a1feff1652afe9cfea0262ad89a17aee27bdc29664d",
+      "amount": "0.05",
+      "from": "CB25XD6V7DWMLKR7TR7NWNBAKXPY64KMMNQQ55UJO5TLXYAFPVFMY2GL",
+      "to": "GD4FCMFRRRMZTJHVQUPNBW3PHAZ3QBWOK4S5VM6HXT5UNSVUH47O4BQI"
+    },
+    {
+      "type": "mpp_charge",
+      "hash": "6c3fa1d8b69a80dbc6e5e3831a30bab850c10c27a7988fd2fc3e569bb60f3254",
+      "amount": "0.01",
+      "from": "GC4MNLRDZ4NIA4JOCA3FRDH6NYOUVREUS54JUCMJH4TI73BR7ALS5CMQ",
+      "to": "GD4FCMFRRRMZTJHVQUPNBW3PHAZ3QBWOK4S5VM6HXT5UNSVUH47O4BQI",
+      "service": "/summary"
+    }
+  ]
 }

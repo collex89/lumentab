@@ -15,6 +15,8 @@ Only work from Dec 14 counts.
 - apps/indexer: worker that reads Stellar RPC getEvents and writes to Postgres
 - demo/: x402 paid API, agent payer script, MPP charge and session scripts
 - @stellar/stellar-sdk 17.4.0, Stellar CLI 30.0.1, testnet only
+- demo/ pins @stellar/stellar-sdk 16.4.1: @stellar/mpp 0.7.1 breaks on 17, and 15 (its stated
+  version) can't read current testnet ledgers. Try 17 when a newer @stellar/mpp is published.
 
 ## Facts
 - Testnet USDC issuer: GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5
