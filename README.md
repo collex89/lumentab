@@ -1,0 +1,52 @@
+# LumenTab
+
+A public tracker of what AI agents pay for on Stellar testnet, over [x402](https://www.x402.org) and
+[MPP](https://mpp.dev). Paste an agent's address and get a statement of what it paid, to which
+service, over which protocol.
+
+**Status:** in progress for Stellar Hacks: Full Orbit. The indexer and the demo payments work. The
+API and web pages are placeholders.
+
+## How payments are tagged
+
+The indexer reads every testnet USDC transfer from Stellar RPC, along with the events of
+[one-way channel](https://github.com/stellar-experimental/one-way-channel) contracts. The rules are
+in [`apps/indexer/src/classify.ts`](apps/indexer/src/classify.ts).
+
+| Tag                 | Rule                                                                                                                                                                     |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `mpp_session`       | The transfer matches an `open`, `withdraw` or `refund` event from a contract whose storage shows it is a one-way channel.                                                |
+| `x402`              | The transaction is a single `transfer` call. The sender signed an authorization for it, another account submitted it, and a known x402 facilitator paid the network fee. |
+| `likely_x402`       | The same, but we don't recognise the account that paid the fee.                                                                                                          |
+| `likely_mpp_charge` | The transaction is a single `transfer` call that the sender submitted and paid the fee for, with no memo, expiring within 5 minutes.                                     |
+| `plain`             | Any other USDC transfer.                                                                                                                                                 |
+
+In a session, only `withdraw` counts as spending. `open` is a deposit, and `refund` returns what the
+agent didn't use.
+
+### What the tags can't tell you
+
+- **An MPP charge leaves no mark on-chain.** A wallet that calls `transfer` directly looks the same,
+  so many `likely_mpp_charge` payments are ordinary transfers. In a 90-minute sample on 22 December
+  2026, 48 of 55 were over 1 USDC, far more than agents usually pay per request.
+- **`likely_x402` can include sponsored MPP charges**, which have the same shape.
+- **The facilitator list is short.** It holds the one account that pays fees for OpenZeppelin
+  Channels on testnet. All of its last 800 transactions on 22 December 2026 had the x402 shape.
+- **Payments inside a session are off-chain.** We see the total when the seller withdraws, not each
+  payment.
+
+## Run it
+
+You need Node 22.12 or newer, pnpm and a Postgres database.
+
+```sh
+pnpm install
+cp .env.example .env   # then set DATABASE_URL
+pnpm --filter @lumentab/indexer dev
+```
+
+The first run starts about a day back (`INDEXER_LOOKBACK_LEDGERS`). After that it resumes where it
+stopped. Use `pnpm --filter @lumentab/indexer once` to catch up and exit.
+
+Run the tests with `pnpm test`. They check the tags against the real transactions in
+[`demo/hashes.json`](demo/hashes.json), using saved copies because RPC only keeps about a week.
