@@ -2,7 +2,10 @@
 
 A public tracker of what AI agents pay for on Stellar testnet, over x402 and MPP.
 Paste an agent's address and get a statement of what it paid, to which service,
-over which protocol, day by day, with a flag when its spending jumps.
+over which protocol, day by day, and an alert when it gets stuck paying in a loop.
+
+The point of the product is catching runaway agents. The statement is the evidence. It works on
+any address with no setup, which is what sets it apart from spending limits.
 
 Hackathon: Stellar Hacks: Full Orbit on DoraHacks. Deadline Tue Dec 29, 20:00 UTC.
 Judging: working product 30, innovation 25, market fit 25, code quality 20.
@@ -24,6 +27,15 @@ Only work from Dec 14 counts.
 - x402 facilitator: OpenZeppelin Channels, https://channels.openzeppelin.com/x402/testnet
 - MPP sessions use the one-way-channel contract from stellar-experimental
 - Stellar RPC keeps only about a week of events
+
+## Plan from Dec 23
+1. Agent statement: API, React page, CSV
+2. Loop detection, 24-hour cost estimate, and demo/agent-runaway.ts, a broken agent we catch live
+3. Webhook alerts, and an MCP server so an agent can check itself
+4. Small home page, deploy
+5. README and polish, then submit
+
+If time runs short, cut the MCP server first, then the webhook. Never cut step 2.
 
 ## Rules
 - Never commit secret keys, seed phrases or API keys. Keep them in .env,
