@@ -1,0 +1,14 @@
+{
+  "name": "@lumentab/demo",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "balances": "tsx --env-file-if-exists=../.env src/balances.ts",
+    "build": "tsc",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@stellar/stellar-sdk": "17.4.0"
+  }
+}
