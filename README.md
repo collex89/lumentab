@@ -4,8 +4,8 @@ A public tracker of what AI agents pay for on Stellar testnet, over [x402](https
 [MPP](https://mpp.dev). Paste an agent's address and get a statement of what it paid, to which
 service, over which protocol.
 
-**Status:** in progress for Stellar Hacks: Full Orbit. The indexer and the demo payments work. The
-API and web pages are placeholders.
+**Status:** in progress for Stellar Hacks: Full Orbit. The indexer, the demo payments and
+the agent statement work. Loop detection and alerts come next.
 
 ## How payments are tagged
 
@@ -43,8 +43,11 @@ You need Node 22.12 or newer, pnpm and a Postgres database.
 ```sh
 pnpm install
 cp .env.example .env   # then set DATABASE_URL
-pnpm --filter @lumentab/indexer dev
+pnpm dev
 ```
+
+That starts the indexer, the API on port 3001 and the web app at <http://localhost:5173>. Open the
+demo agent from the home page, or paste any testnet address.
 
 The first run starts about a day back (`INDEXER_LOOKBACK_LEDGERS`). After that it resumes where it
 stopped.
@@ -57,6 +60,19 @@ pnpm --filter @lumentab/indexer backfill   # load the last 7 days, all that RPC 
 The backfill can run beside the live indexer, and running it twice doesn't duplicate anything.
 `plain` transfers are over 90% of the traffic, so they are deleted after a day. Everything else is
 kept.
+
+### API
+
+| Endpoint                               | Returns                                                         |
+| -------------------------------------- | --------------------------------------------------------------- |
+| `GET /agents/:address/statement`       | Totals by day, service and protocol, and the 50 newest payments |
+| `GET /agents/:address/payments?before` | Older payments. Pass the last page's `nextBefore` as `before`   |
+| `GET /agents/:address/statement.csv`   | Every payment as a CSV file                                     |
+
+Days are UTC. Amounts are USDC, sent as strings so no digits are lost. Each payment is `confirmed` or
+`likely`, following the table above.
+
+## Tests
 
 Run the tests with `pnpm test`. They need no database or network. They check the tags against the real transactions in
 [`demo/hashes.json`](demo/hashes.json), using saved copies because RPC only keeps about a week.

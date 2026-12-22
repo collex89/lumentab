@@ -20,6 +20,8 @@ process.once('SIGTERM', () => stop.abort());
 try {
   await store.migrate();
   let next = (await store.readNextLedger()) ?? (await chain.startLedger(lookback));
+  const behind = Math.max(0, (await chain.latestLedger()) - next + 1);
+  console.log(`Starting at ledger ${next}, ${behind} behind the network.`);
 
   while (!stop.signal.aborted) {
     const latest = await chain.latestLedger();

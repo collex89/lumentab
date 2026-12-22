@@ -22,7 +22,13 @@ export class Database {
   readonly #pool: pg.Pool;
 
   constructor(connectionString: string) {
-    this.#pool = new pg.Pool({ connectionString, max: 5, connectionTimeoutMillis: 10_000 });
+    this.#pool = new pg.Pool({
+      connectionString,
+      max: 5,
+      connectionTimeoutMillis: 10_000,
+      // Opening a connection to a hosted database takes about a second, so keep them for a while.
+      idleTimeoutMillis: 4 * 60_000,
+    });
     // Neon closes idle connections; the pool replaces them, so don't let that end the process.
     this.#pool.on('error', (error) => console.warn(`Idle database connection: ${error.message}`));
   }
