@@ -1,25 +1,18 @@
-import type { Chain, EventPage } from './chain.js';
-import { classifyTransaction, type Channel, type Payment } from './classify.js';
+import type { Chain, Transactions } from './chain.js';
+import { classifyTransaction, needsTransaction, type Channel, type Payment } from './classify.js';
 import type { Store } from './store.js';
 
-const RPC_CONCURRENCY = 10;
+/** Ledgers to read at a time. Bigger windows can take RPC past its time limit. */
+export const WINDOW_LEDGERS = 400;
 
-async function mapConcurrent<T, R>(items: T[], run: (item: T) => Promise<R>): Promise<R[]> {
-  const results: R[] = [];
-  const queue = items.entries();
-  await Promise.all(
-    Array.from({ length: RPC_CONCURRENCY }, async () => {
-      for (const [index, item] of queue) results[index] = await run(item);
-    }),
-  );
-  return results;
-}
+/** What tagging needs from the network. */
+export type ChainReader = Pick<Chain, 'readTransaction' | 'readChannel'>;
 
-/** Collects the channels behind a page's events, asking RPC about contracts we haven't seen. */
-async function resolveChannels(page: EventPage, chain: Chain, store: Store) {
+/** Collects the channels behind the events, asking RPC about contracts we haven't seen. */
+async function resolveChannels(transactions: Transactions, chain: ChainReader, store: Store) {
   const channels = new Map<string, Channel>();
   const unknown = new Set<string>();
-  for (const events of page.transactions.values()) {
+  for (const events of transactions.values()) {
     // Without a USDC transfer beside it, a channel event isn't a USDC payment.
     if (!events.some((event) => event.kind === 'transfer')) continue;
     for (const event of events) {
@@ -32,22 +25,27 @@ async function resolveChannels(page: EventPage, chain: Chain, store: Store) {
     channels.set(channel.address, channel);
     unknown.delete(channel.address);
   }
-  for (const channel of await mapConcurrent([...unknown], (id) => chain.readChannel(id))) {
+  for (const channel of await Promise.all([...unknown].map((id) => chain.readChannel(id)))) {
     if (channel) channels.set(channel.address, channel);
   }
   return channels;
 }
 
-/** Tags and saves one page of events. */
-export async function indexPage(page: EventPage, chain: Chain, store: Store): Promise<Payment[]> {
-  const channels = await resolveChannels(page, chain, store);
-  const withTransfers = [...page.transactions].filter(([, events]) =>
-    events.some((event) => event.kind === 'transfer'),
+/** Tags and saves payments, along with the live indexer's next ledger if one is given. */
+export async function indexTransactions(
+  transactions: Transactions,
+  chain: ChainReader,
+  store: Store,
+  nextLedger?: number,
+): Promise<Payment[]> {
+  const channels = await resolveChannels(transactions, chain, store);
+  const tagged = await Promise.all(
+    [...transactions].map(async ([hash, events]) => {
+      const shape = needsTransaction(events) ? await chain.readTransaction(hash) : null;
+      return classifyTransaction(events, shape, channels);
+    }),
   );
-  const payments = await mapConcurrent(withTransfers, async ([hash, events]) =>
-    classifyTransaction(events, await chain.readTransaction(hash), channels),
-  );
-  const saved = payments.flat();
-  await store.savePage(saved, [...channels.values()], page.cursor);
-  return saved;
+  const payments = tagged.flat();
+  await store.save(payments, [...channels.values()], nextLedger);
+  return payments;
 }

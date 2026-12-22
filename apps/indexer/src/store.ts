@@ -22,24 +22,30 @@ const SCHEMA = `
     ledger        integer not null,
     paid_at       timestamptz not null,
     tx_hash       text not null,
-    fee_payer     text not null,
+    fee_payer     text,
     check ((type = 'mpp_session') = (session_event is not null and channel is not null))
   );
+  -- Databases created before fee_payer became optional.
+  alter table payments alter column fee_payer drop not null;
   create index if not exists payments_payer_paid_at on payments (payer, paid_at desc);
   create index if not exists payments_type_paid_at on payments (type, paid_at desc);
   create index if not exists payments_tx_hash on payments (tx_hash);
-  create table if not exists indexer_state (
-    id     boolean primary key default true check (id),
-    cursor text not null
+  create table if not exists indexer_progress (
+    id          boolean primary key default true check (id),
+    next_ledger integer not null
   );
+  drop table if exists indexer_state; -- Replaced by indexer_progress.
 `;
+
+/** Plain transfers are over 90% of the traffic, so only recent ones are worth their space. */
+const PLAIN_RETENTION_MS = 24 * 60 * 60 * 1000;
 
 /** Saves payments to Postgres. Amounts are in USDC base units, 10,000,000 to one USDC. */
 export class Store {
   readonly #pool: pg.Pool;
 
   constructor(connectionString: string) {
-    this.#pool = new pg.Pool({ connectionString, max: 2 });
+    this.#pool = new pg.Pool({ connectionString, max: 6 });
     // Neon closes idle connections; the pool replaces them, so don't let that end the process.
     this.#pool.on('error', (error) => console.warn(`Idle database connection: ${error.message}`));
   }
@@ -48,9 +54,12 @@ export class Store {
     await this.#pool.query(SCHEMA);
   }
 
-  async readCursor(): Promise<string | null> {
-    const { rows } = await this.#pool.query<{ cursor: string }>('select cursor from indexer_state');
-    return rows[0]?.cursor ?? null;
+  /** The next ledger for the live indexer to read, or null before its first run. */
+  async readNextLedger(): Promise<number | null> {
+    const { rows } = await this.#pool.query<{ next_ledger: number }>(
+      'select next_ledger from indexer_progress',
+    );
+    return rows[0]?.next_ledger ?? null;
   }
 
   async findChannels(addresses: string[]): Promise<Channel[]> {
@@ -62,8 +71,15 @@ export class Store {
     return rows;
   }
 
-  /** Saves a page and its cursor together, so a crash can neither skip nor repeat payments. */
-  async savePage(payments: Payment[], channels: Channel[], cursor: string): Promise<void> {
+  /**
+   * Saves payments and the live indexer's place together, so a crash can neither skip nor repeat
+   * any. A backfill passes no `nextLedger`, which leaves that place alone.
+   */
+  async save(payments: Payment[], channels: Channel[], nextLedger?: number): Promise<void> {
+    const plainCutoff = new Date(Date.now() - PLAIN_RETENTION_MS);
+    const kept = payments.filter(
+      ({ type, paidAt }) => type !== 'plain' || new Date(paidAt) >= plainCutoff,
+    );
     const client = await this.#pool.connect();
     try {
       await client.query('begin');
@@ -84,18 +100,20 @@ export class Store {
            "paidAt" timestamptz, "txHash" text, "feePayer" text)
          on conflict (event_id) do update set
            type = excluded.type, session_event = excluded.session_event,
-           channel = excluded.channel, payer = excluded.payer`,
-        [
-          JSON.stringify(
-            payments.map((payment) => ({ ...payment, amount: String(payment.amount) })),
-          ),
-        ],
+           channel = excluded.channel, payer = excluded.payer,
+           fee_payer = excluded.fee_payer`,
+        [JSON.stringify(kept.map((payment) => ({ ...payment, amount: String(payment.amount) })))],
       );
-      await client.query(
-        `insert into indexer_state (cursor) values ($1)
-         on conflict (id) do update set cursor = excluded.cursor`,
-        [cursor],
-      );
+      if (nextLedger !== undefined) {
+        await client.query(
+          `insert into indexer_progress (next_ledger) values ($1)
+           on conflict (id) do update set next_ledger = excluded.next_ledger`,
+          [nextLedger],
+        );
+        await client.query(`delete from payments where type = 'plain' and paid_at < $1`, [
+          plainCutoff,
+        ]);
+      }
       await client.query('commit');
     } catch (error) {
       await client.query('rollback').catch(() => undefined);

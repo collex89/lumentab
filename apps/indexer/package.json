@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "tsx --env-file-if-exists=../../.env src/index.ts",
     "once": "tsx --env-file-if-exists=../../.env src/index.ts --once",
+    "backfill": "tsx --env-file-if-exists=../../.env src/backfill.ts",
     "capture-fixtures": "tsx --env-file-if-exists=../../.env scripts/capture-fixtures.ts",
     "build": "tsc -p tsconfig.build.json",
     "start": "node dist/index.js",
@@ -16,6 +17,8 @@
     "pg": "8"
   },
   "devDependencies": {
+    "@electric-sql/pglite": "^0.6.3",
+    "@electric-sql/pglite-socket": "^0.3.4",
     "@types/pg": "^8.23.1"
   }
 }

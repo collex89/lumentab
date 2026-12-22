@@ -24,7 +24,8 @@ export interface Payment {
   ledger: number;
   paidAt: string;
   txHash: string;
-  feePayer: string;
+  /** Who paid the network fee, or null when tagging the payment didn't need the transaction. */
+  feePayer: string | null;
 }
 
 /**
@@ -38,9 +39,18 @@ export const X402_FEE_PAYERS: ReadonlySet<string> = new Set([
 
 /** MPP challenges expire after 5 minutes by default, and the payment expires with them. */
 const MPP_CHARGE_MAX_SECONDS = 300;
+/** 1 USDC. Wallet transfers look the same on-chain but are usually bigger than an API call. */
+const MPP_CHARGE_MAX_AMOUNT = 10_000_000n;
 
-function classifyTransfer(transfer: Transfer, shape: TransactionShape): PaymentType {
-  const direct = shape.directTransfer;
+/**
+ * Whether tagging needs the transaction itself, which takes an extra RPC call. x402 payments and
+ * MPP charges are a single transfer, so anything with more events is a session or plain.
+ */
+export const needsTransaction = (events: IndexedEvent[]) =>
+  events.length === 1 && events[0]!.kind === 'transfer';
+
+function classifyTransfer(transfer: Transfer, shape: TransactionShape | null): PaymentType {
+  const direct = shape?.directTransfer;
   if (!direct || direct.contract !== transfer.contract) return 'plain';
 
   if (shape.source !== transfer.from) {
@@ -51,7 +61,10 @@ function classifyTransfer(transfer: Transfer, shape: TransactionShape): PaymentT
   const secondsLeft =
     shape.expiresAt === null ? Infinity : shape.expiresAt - Date.parse(transfer.closedAt) / 1000;
   const looksLikeCharge =
-    shape.feePayer === transfer.from && !shape.hasMemo && secondsLeft <= MPP_CHARGE_MAX_SECONDS;
+    shape.feePayer === transfer.from &&
+    !shape.hasMemo &&
+    secondsLeft <= MPP_CHARGE_MAX_SECONDS &&
+    transfer.amount <= MPP_CHARGE_MAX_AMOUNT;
   return looksLikeCharge ? 'likely_mpp_charge' : 'plain';
 }
 
@@ -78,11 +91,12 @@ function matchSession(
 
 /**
  * Tags every USDC transfer in one transaction. `events` holds all of that transaction's indexed
- * events, and `channels` the confirmed channels among the contracts that emitted them.
+ * events, `shape` is null if `needsTransaction` said it isn't needed, and `channels` holds the
+ * confirmed channels among the contracts that emitted the events.
  */
 export function classifyTransaction(
   events: IndexedEvent[],
-  shape: TransactionShape,
+  shape: TransactionShape | null,
   channels: ReadonlyMap<string, Channel>,
 ): Payment[] {
   return events
@@ -101,7 +115,7 @@ export function classifyTransaction(
         ledger: transfer.ledger,
         paidAt: transfer.closedAt,
         txHash: transfer.txHash,
-        feePayer: shape.feePayer,
+        feePayer: shape?.feePayer ?? null,
       };
     });
 }

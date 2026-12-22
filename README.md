@@ -18,7 +18,7 @@ in [`apps/indexer/src/classify.ts`](apps/indexer/src/classify.ts).
 | `mpp_session`       | The transfer matches an `open`, `withdraw` or `refund` event from a contract whose storage shows it is a one-way channel.                                                |
 | `x402`              | The transaction is a single `transfer` call. The sender signed an authorization for it, another account submitted it, and a known x402 facilitator paid the network fee. |
 | `likely_x402`       | The same, but we don't recognise the account that paid the fee.                                                                                                          |
-| `likely_mpp_charge` | The transaction is a single `transfer` call that the sender submitted and paid the fee for, with no memo, expiring within 5 minutes.                                     |
+| `likely_mpp_charge` | The transaction is a single `transfer` call that the sender submitted and paid the fee for, with no memo, for 1 USDC or less, expiring within 5 minutes.                 |
 | `plain`             | Any other USDC transfer.                                                                                                                                                 |
 
 In a session, only `withdraw` counts as spending. `open` is a deposit, and `refund` returns what the
@@ -27,8 +27,9 @@ agent didn't use.
 ### What the tags can't tell you
 
 - **An MPP charge leaves no mark on-chain.** A wallet that calls `transfer` directly looks the same,
-  so many `likely_mpp_charge` payments are ordinary transfers. In a 90-minute sample on 22 December
-  2026, 48 of 55 were over 1 USDC, far more than agents usually pay per request.
+  so `likely_mpp_charge` can include small wallet transfers. The 1 USDC limit removes most of them:
+  in a 90-minute sample on 22 December 2026, 48 of 55 matches were bigger than that. It also means
+  a real MPP charge over 1 USDC is tagged `plain`.
 - **`likely_x402` can include sponsored MPP charges**, which have the same shape.
 - **The facilitator list is short.** It holds the one account that pays fees for OpenZeppelin
   Channels on testnet. All of its last 800 transactions on 22 December 2026 had the x402 shape.
@@ -46,7 +47,16 @@ pnpm --filter @lumentab/indexer dev
 ```
 
 The first run starts about a day back (`INDEXER_LOOKBACK_LEDGERS`). After that it resumes where it
-stopped. Use `pnpm --filter @lumentab/indexer once` to catch up and exit.
+stopped.
 
-Run the tests with `pnpm test`. They check the tags against the real transactions in
+```sh
+pnpm --filter @lumentab/indexer once       # catch up, then exit
+pnpm --filter @lumentab/indexer backfill   # load the last 7 days, all that RPC keeps
+```
+
+The backfill can run beside the live indexer, and running it twice doesn't duplicate anything.
+`plain` transfers are over 90% of the traffic, so they are deleted after a day. Everything else is
+kept.
+
+Run the tests with `pnpm test`. They need no database or network. They check the tags against the real transactions in
 [`demo/hashes.json`](demo/hashes.json), using saved copies because RPC only keeps about a week.

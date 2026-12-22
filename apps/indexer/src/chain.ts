@@ -3,33 +3,80 @@ import type { Channel } from './classify.js';
 import { decodeEvent, eventFilters, type IndexedEvent } from './events.js';
 import { parseTransaction, type TransactionShape } from './transaction.js';
 
-const PAGE_SIZE = 1000;
+/** The most events RPC returns at once. */
+const EVENT_LIMIT = 10_000;
+/** RPC error for a query that would take the server too long. */
+const TOO_EXPENSIVE = -32001;
 const MAX_ATTEMPTS = 4;
+const MAX_CONCURRENT_REQUESTS = 40;
 
-export interface EventPage {
-  /** Indexed events grouped by transaction hash, in ledger order. */
-  transactions: Map<string, IndexedEvent[]>;
-  /** Where the next page starts. */
-  cursor: string;
-  /** Ledger this page reached. */
-  ledger: number;
-  /** True once there is nothing newer to read. */
-  caughtUp: boolean;
+/** Indexed events grouped by transaction hash, in ledger order. */
+export type Transactions = Map<string, IndexedEvent[]>;
+
+const errorCode = (error: unknown) => (error as { code?: unknown } | null)?.code;
+
+let activeRequests = 0;
+const waiting: (() => void)[] = [];
+
+/** Runs an RPC request once there is room for it, so callers can start as many as they like. */
+async function withLimit<T>(run: () => Promise<T>): Promise<T> {
+  if (activeRequests >= MAX_CONCURRENT_REQUESTS) {
+    // Whoever finishes next hands its slot over, so the count doesn't change.
+    await new Promise<void>((resolve) => waiting.push(resolve));
+  } else {
+    activeRequests++;
+  }
+  try {
+    return await run();
+  } finally {
+    const next = waiting.shift();
+    if (next) next();
+    else activeRequests--;
+  }
 }
 
 async function withRetry<T>(run: () => Promise<T>): Promise<T> {
   for (let attempt = 1; ; attempt++) {
     try {
-      return await run();
+      return await withLimit(run);
     } catch (error) {
-      if (attempt === MAX_ATTEMPTS) throw error;
+      if (attempt === MAX_ATTEMPTS || errorCode(error) === TOO_EXPENSIVE) throw error;
       await new Promise((resolve) => setTimeout(resolve, 500 * 2 ** attempt));
     }
   }
 }
 
-/** Event IDs and cursors start with a number whose high 32 bits are the ledger. */
-export const cursorLedger = (cursor: string) => Number(BigInt(cursor.split('-')[0]!) >> 32n);
+export function groupByTransaction(events: rpc.Api.EventResponse[]): Transactions {
+  const transactions: Transactions = new Map();
+  for (const raw of events) {
+    const event = decodeEvent(raw);
+    if (!event) continue;
+    const group = transactions.get(event.txHash);
+    if (group) group.push(event);
+    else transactions.set(event.txHash, [event]);
+  }
+  return transactions;
+}
+
+/**
+ * Reads every event in ledgers `first` to `last`. Where there are too many for one response, or
+ * the server says the query is too expensive, it reads the two halves instead.
+ */
+export async function readRange(
+  first: number,
+  last: number,
+  read: (first: number, last: number) => Promise<rpc.Api.EventResponse[]>,
+): Promise<rpc.Api.EventResponse[]> {
+  try {
+    const events = await read(first, last);
+    if (events.length < EVENT_LIMIT) return events;
+  } catch (error) {
+    if (errorCode(error) !== TOO_EXPENSIVE || first === last) throw error;
+  }
+  if (first === last) throw new Error(`Ledger ${first} has more events than RPC can return`);
+  const middle = Math.floor((first + last) / 2);
+  return [...(await readRange(first, middle, read)), ...(await readRange(middle + 1, last, read))];
+}
 
 /** Reads payments and channels from Stellar RPC. */
 export class Chain {
@@ -41,38 +88,29 @@ export class Chain {
     this.#filters = eventFilters(usdcContract);
   }
 
+  async latestLedger(): Promise<number> {
+    return (await withRetry(() => this.#server.getHealth())).latestLedger;
+  }
+
   /** The ledger to start from: `lookback` ledgers ago, or the oldest one RPC still has. */
   async startLedger(lookback: number): Promise<number> {
     const { latestLedger, oldestLedger } = await withRetry(() => this.#server.getHealth());
     return Math.max(latestLedger - lookback, oldestLedger + 1);
   }
 
-  async readEvents(from: { cursor: string } | { startLedger: number }): Promise<EventPage> {
-    const page = await withRetry(() =>
-      this.#server.getEvents({ ...from, filters: this.#filters, limit: PAGE_SIZE }),
-    );
-    let { events, cursor } = page;
-    if (events.length === PAGE_SIZE) {
-      // The last transaction may continue on the next page, so leave it for then.
-      const lastHash = events.at(-1)!.txHash;
-      events = events.slice(
-        0,
-        events.findIndex((event) => event.txHash === lastHash),
+  async readLedgers(first: number, last: number): Promise<Transactions> {
+    const events = await readRange(first, last, async (from, to) => {
+      const response = await withRetry(() =>
+        this.#server.getEvents({
+          startLedger: from,
+          endLedger: to + 1, // Exclusive.
+          filters: this.#filters,
+          limit: EVENT_LIMIT,
+        }),
       );
-      if (events.length === 0) throw new Error(`Transaction ${lastHash} fills a whole page`);
-      cursor = events.at(-1)!.id;
-    }
-
-    const transactions = new Map<string, IndexedEvent[]>();
-    for (const raw of events) {
-      const event = decodeEvent(raw);
-      if (!event) continue;
-      const group = transactions.get(event.txHash);
-      if (group) group.push(event);
-      else transactions.set(event.txHash, [event]);
-    }
-    const ledger = cursorLedger(cursor);
-    return { transactions, cursor, ledger, caughtUp: ledger >= page.latestLedger };
+      return response.events;
+    });
+    return groupByTransaction(events);
   }
 
   async readTransaction(hash: string): Promise<TransactionShape> {
@@ -87,8 +125,8 @@ export class Chain {
   /** Reads a channel's parties from its storage, or null if the contract isn't a channel. */
   async readChannel(address: string): Promise<Channel | null> {
     const instance = await withRetry(() =>
-      this.#server.getContractInstance(address).catch((error: { code?: number }) => {
-        if (error.code === 404) return null; // Archived or deleted since it emitted the event.
+      this.#server.getContractInstance(address).catch((error: unknown) => {
+        if (errorCode(error) === 404) return null; // Archived or deleted since it emitted the event.
         throw error;
       }),
     );
