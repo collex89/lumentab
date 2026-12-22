@@ -1,5 +1,6 @@
 import pg from 'pg';
 import type { Channel, Payment } from './classify.js';
+import { LOOPS_SCHEMA, updateLoops, type DetectedLoop } from './loops.js';
 
 const SCHEMA = `
   create table if not exists channels (
@@ -51,7 +52,17 @@ export class Store {
   }
 
   async migrate(): Promise<void> {
-    await this.#pool.query(SCHEMA);
+    await this.#pool.query(SCHEMA + LOOPS_SCHEMA);
+  }
+
+  /** Checks every agent for loops, for payments saved before the rule existed or changed. */
+  async findAllLoops(): Promise<DetectedLoop[]> {
+    const client = await this.#pool.connect();
+    try {
+      return await updateLoops(client);
+    } finally {
+      client.release();
+    }
   }
 
   /** The next ledger for the live indexer to read, or null before its first run. */
@@ -73,9 +84,14 @@ export class Store {
 
   /**
    * Saves payments and the live indexer's place together, so a crash can neither skip nor repeat
-   * any. A backfill passes no `nextLedger`, which leaves that place alone.
+   * any. A backfill passes no `nextLedger`, which leaves that place alone. Returns the loops these
+   * payments revealed.
    */
-  async save(payments: Payment[], channels: Channel[], nextLedger?: number): Promise<void> {
+  async save(
+    payments: Payment[],
+    channels: Channel[],
+    nextLedger?: number,
+  ): Promise<DetectedLoop[]> {
     const plainCutoff = new Date(Date.now() - PLAIN_RETENTION_MS);
     const kept = payments.filter(
       ({ type, paidAt }) => type !== 'plain' || new Date(paidAt) >= plainCutoff,
@@ -104,6 +120,8 @@ export class Store {
            fee_payer = excluded.fee_payer`,
         [JSON.stringify(kept.map((payment) => ({ ...payment, amount: String(payment.amount) })))],
       );
+      const payers = new Set(kept.filter(({ type }) => type !== 'plain').map(({ payer }) => payer));
+      const loops = payers.size > 0 ? await updateLoops(client, [...payers]) : [];
       if (nextLedger !== undefined) {
         await client.query(
           `insert into indexer_progress (next_ledger) values ($1)
@@ -115,6 +133,7 @@ export class Store {
         ]);
       }
       await client.query('commit');
+      return loops;
     } catch (error) {
       await client.query('rollback').catch(() => undefined);
       throw error;

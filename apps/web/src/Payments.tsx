@@ -6,6 +6,15 @@ import { formatSecond } from './format';
 import { ServiceLink } from './ServiceLink';
 import { TagLabel } from './tags';
 
+/** Adds payments that arrived since to the pages already loaded. */
+function prepend(firstPage: PaymentPage, loaded: PaymentPage): PaymentPage {
+  const known = new Set(loaded.payments.map(({ id }) => id));
+  const added = firstPage.payments.filter(({ id }) => !known.has(id));
+  // If the whole page is new, some between the two may be missing, so start again from the top.
+  if (added.length === firstPage.payments.length) return firstPage;
+  return { payments: [...added, ...loaded.payments], nextBefore: loaded.nextBefore };
+}
+
 export function Payments({
   address,
   firstPage,
@@ -15,15 +24,17 @@ export function Payments({
   firstPage: PaymentPage;
   total: number;
 }) {
-  const [{ payments, nextBefore }, setLoaded] = useState(firstPage);
+  // Set once older pages are loaded. Until then the first page is the whole list.
+  const [extended, setExtended] = useState<PaymentPage | null>(null);
   const [status, setStatus] = useState<'idle' | 'loading' | { error: string }>('idle');
+  const { payments, nextBefore } = extended ? prepend(firstPage, extended) : firstPage;
   const decimals = decimalsIn(payments.map(({ amount }) => amount));
 
   async function loadOlder(before: string) {
     setStatus('loading');
     try {
       const page = await fetchPayments(address, before);
-      setLoaded({ payments: [...payments, ...page.payments], nextBefore: page.nextBefore });
+      setExtended({ payments: [...payments, ...page.payments], nextBefore: page.nextBefore });
       setStatus('idle');
     } catch (error) {
       setStatus({

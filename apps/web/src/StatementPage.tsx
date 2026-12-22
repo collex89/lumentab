@@ -4,9 +4,13 @@ import { Amount, decimalsIn } from './Amount';
 import { ApiError, csvUrl, fetchStatement } from './api';
 import { DayChart } from './DayChart';
 import { addUsdc, formatMinute, plural, usdc } from './format';
+import { Loops } from './Loops';
 import { Payments } from './Payments';
 import { ServiceLink } from './ServiceLink';
 import { describeTag, TagLabel } from './tags';
+
+/** Ledgers close about every 5 seconds, so nothing new appears faster than that. */
+const REFRESH_MS = 5_000;
 
 type Loaded = { statement: Statement } | { error: ApiError };
 
@@ -30,6 +34,28 @@ export function StatementPage({ address }: { address: string }) {
     );
     return () => request.abort();
   }, [address, attempt]);
+
+  const isLoaded = loaded !== null && 'statement' in loaded;
+  useEffect(() => {
+    if (!isLoaded) return;
+    const request = new AbortController();
+    let timer: number;
+    const refresh = async () => {
+      if (!document.hidden) {
+        // Keep showing the last statement if a refresh fails; the next one may work.
+        await fetchStatement(address, request.signal).then(
+          (statement) => setLoaded({ statement }),
+          () => undefined,
+        );
+      }
+      if (!request.signal.aborted) timer = window.setTimeout(refresh, REFRESH_MS);
+    };
+    timer = window.setTimeout(refresh, REFRESH_MS);
+    return () => {
+      request.abort();
+      window.clearTimeout(timer);
+    };
+  }, [address, isLoaded]);
 
   if (!loaded) return <StatementSkeleton />;
 
@@ -73,6 +99,7 @@ function FullStatement({ statement }: { statement: Statement }) {
 
   return (
     <article className="sheet">
+      <Loops loops={statement.loops} />
       <header className="summary">
         <h1>
           This agent paid {usdc(total.amount)} USDC to {plural(byService.length, 'service')} in{' '}

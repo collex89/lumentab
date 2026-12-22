@@ -105,6 +105,24 @@ test('payments come newest first, and paging neither skips nor repeats any', asy
   expect(ids).toEqual([...new Set(ids)].sort().reverse());
 });
 
+test('a loop is on the statement, running only while it is still paying', async () => {
+  const now = Date.now();
+  await saveMany(10, (index) => new Date(now - (10 - index) * 6_000));
+  const [running] = (await readStatement()).loops;
+  expect(running).toMatchObject({
+    service: SELLER,
+    amount: '0.00072',
+    payments: 10,
+    spent: '0.0072',
+    dailyCost: '10.368',
+    isRunning: true,
+  });
+
+  await testDatabase.clear();
+  await saveMany(10, (index) => new Date(now - 3_600_000 + index * 6_000));
+  expect((await readStatement()).loops).toMatchObject([{ payments: 10, isRunning: false }]);
+});
+
 test('the CSV holds every payment, not just the first page', async () => {
   await saveMany(60, (index) => new Date(Date.UTC(2026, 11, 20, 0, 0, index)));
   const response = await app.inject(`/agents/${AGENT}/statement.csv`);
@@ -124,6 +142,7 @@ test('an address that has paid nothing gets an empty statement', async () => {
   expect(statement).toMatchObject({
     total: { amount: '0', payments: 0 },
     firstPaidAt: null,
+    loops: [],
     byDay: [],
     byService: [],
     payments: [],

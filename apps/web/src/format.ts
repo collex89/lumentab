@@ -12,6 +12,20 @@ export function usdc(amount: string): string {
 export const addUsdc = (amounts: string[]) =>
   String(Number(amounts.reduce((sum, amount) => sum + Number(amount), 0).toFixed(7)));
 
+/** An estimate, so two decimals are enough: 86.4 to 86.40. */
+export function roughUsdc(amount: string): string {
+  const value = Number(amount);
+  if (value > 0 && value < 0.01) return 'less than 0.01';
+  return value.toLocaleString('en', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+}
+
+export function duration(from: string, to: string): string {
+  const seconds = Math.max(0, Math.round((Date.parse(to) - Date.parse(from)) / 1000));
+  if (seconds < 90) return plural(seconds, 'second');
+  const minutes = Math.round(seconds / 60);
+  return minutes < 90 ? plural(minutes, 'minute') : plural(Math.round(minutes / 60), 'hour');
+}
+
 const utc = (options: Intl.DateTimeFormatOptions) => {
   const format = new Intl.DateTimeFormat('en', { ...options, timeZone: 'UTC' });
   return (iso: string) => format.format(new Date(iso));

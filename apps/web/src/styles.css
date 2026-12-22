@@ -10,6 +10,8 @@
   --x402: light-dark(#257de0, #338ced);
   --mpp-session: light-dark(#f47230, #e76624);
   --mpp-charge: light-dark(#00b894, #00a888);
+  --alarm: light-dark(#b3261e, #ff8a80);
+  --alarm-fill: light-dark(#fdeceb, #3a1a18);
   --mono: 'Geist Mono Variable', ui-monospace, monospace;
   --gutter: clamp(1.25rem, 4vw, 2.75rem);
 
@@ -305,6 +307,61 @@ main {
 }
 
 .message p {
+  color: var(--ink-soft);
+}
+
+/* Loops */
+
+.sheet > .loop-alarm {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 0.25rem 0.875rem;
+  background: var(--alarm-fill);
+  border-radius: 0.6875rem 0.6875rem 0 0;
+}
+
+.loop-alarm svg {
+  margin-top: 0.0625rem;
+  fill: none;
+  stroke: var(--alarm);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.loop-alarm h2 {
+  font-size: 1.25rem;
+  color: var(--alarm);
+}
+
+.loop-alarm > div {
+  display: grid;
+  gap: 0.375rem;
+  max-width: 70ch;
+}
+
+.loop-alarm .cost {
+  font-size: 1.0625rem;
+  font-weight: 650;
+}
+
+.loop-note {
+  font-size: 0.875rem;
+}
+
+.past-loops ul {
+  display: grid;
+  gap: 0.625rem;
+  margin-top: 0.75rem;
+}
+
+.past-loops li,
+.past-loops p {
+  max-width: 80ch;
+}
+
+.past-loops .loop-note {
+  margin-top: 0.75rem;
   color: var(--ink-soft);
 }
 

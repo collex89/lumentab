@@ -28,6 +28,21 @@ export interface ServiceTotal extends Total {
   lastPaidAt: string;
 }
 
+/** The same amount paid to the same service unusually often. */
+export interface Loop {
+  service: string;
+  /** What each payment costs. */
+  amount: string;
+  payments: number;
+  spent: string;
+  /** What 24 hours would cost at the speed of its latest payments. */
+  dailyCost: string;
+  startedAt: string;
+  lastPaidAt: string;
+  /** Whether it paid in the last two minutes. */
+  isRunning: boolean;
+}
+
 export interface StatementPayment extends Tag {
   id: string;
   paidAt: string;
@@ -48,6 +63,8 @@ export interface PaymentPage {
 export interface Statement extends PaymentPage {
   address: string;
   total: Total;
+  /** Newest first. */
+  loops: Loop[];
   firstPaidAt: string | null;
   lastPaidAt: string | null;
   /** Oldest first. Days without payments are left out. */

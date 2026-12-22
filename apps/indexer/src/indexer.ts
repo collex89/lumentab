@@ -1,5 +1,6 @@
 import type { Chain, Transactions } from './chain.js';
 import { classifyTransaction, needsTransaction, type Channel, type Payment } from './classify.js';
+import type { DetectedLoop } from './loops.js';
 import type { Store } from './store.js';
 
 /** Ledgers to read at a time. Bigger windows can take RPC past its time limit. */
@@ -37,7 +38,7 @@ export async function indexTransactions(
   chain: ChainReader,
   store: Store,
   nextLedger?: number,
-): Promise<Payment[]> {
+): Promise<{ payments: Payment[]; loops: DetectedLoop[] }> {
   const channels = await resolveChannels(transactions, chain, store);
   const tagged = await Promise.all(
     [...transactions].map(async ([hash, events]) => {
@@ -46,6 +47,6 @@ export async function indexTransactions(
     }),
   );
   const payments = tagged.flat();
-  await store.save(payments, [...channels.values()], nextLedger);
-  return payments;
+  const loops = await store.save(payments, [...channels.values()], nextLedger);
+  return { payments, loops };
 }

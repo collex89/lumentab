@@ -37,7 +37,8 @@ try {
   const work = async () => {
     for (const [first, last] of queue) {
       const transactions = await chain.readLedgers(first, last);
-      for (const { type } of await indexTransactions(transactions, chain, store)) {
+      const { payments } = await indexTransactions(transactions, chain, store);
+      for (const { type } of payments) {
         totals[type] = (totals[type] ?? 0) + 1;
       }
       done += last - first + 1;

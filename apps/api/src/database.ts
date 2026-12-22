@@ -1,6 +1,6 @@
 import pg from 'pg';
 import { summarize, toTag, type PaymentType, type SpendingGroup } from './statement.js';
-import type { PaymentPage, Statement, StatementPayment } from './types.js';
+import type { Loop, PaymentPage, Statement, StatementPayment } from './types.js';
 import { toUsdc } from './usdc.js';
 
 /** What counts as spending. In a session, only the seller's withdrawal does. */
@@ -15,6 +15,17 @@ interface PaymentRow {
   to_address: string;
   channel: string | null;
   tx_hash: string;
+}
+
+interface LoopRow {
+  service: string;
+  amount: string;
+  payments: number;
+  spent: string;
+  daily_cost: string;
+  started_at: Date;
+  last_paid_at: Date;
+  is_running: boolean;
 }
 
 /** Reads what the indexer saved. The indexer owns the tables; the API never writes to them. */
@@ -34,12 +45,13 @@ export class Database {
   }
 
   async readStatement(address: string, pageSize: number): Promise<Statement> {
-    const [groups, page, coverage] = await Promise.all([
+    const [groups, page, coverage, loops] = await Promise.all([
       this.#readSpending(address),
       this.readPayments(address, pageSize),
       this.#readCoverage(),
+      this.readLoops(address),
     ]);
-    return { address, ...summarize(groups), ...page, coverage };
+    return { address, ...summarize(groups), ...page, coverage, loops };
   }
 
   async readPayments(address: string, pageSize: number, before?: string): Promise<PaymentPage> {
@@ -67,6 +79,27 @@ export class Database {
       [address],
     );
     return rows.map(toPayment);
+  }
+
+  async readLoops(address: string): Promise<Loop[]> {
+    const { rows } = await this.#pool.query<LoopRow>(
+      `select service, amount::text, payments, spent::text, daily_cost::text, started_at,
+         last_paid_at, last_paid_at > now() - interval '2 minutes' as is_running
+       from loops
+       where payer = $1
+       order by last_paid_at desc`,
+      [address],
+    );
+    return rows.map((row) => ({
+      service: row.service,
+      amount: toUsdc(BigInt(row.amount)),
+      payments: row.payments,
+      spent: toUsdc(BigInt(row.spent)),
+      dailyCost: toUsdc(BigInt(row.daily_cost)),
+      startedAt: row.started_at.toISOString(),
+      lastPaidAt: row.last_paid_at.toISOString(),
+      isRunning: row.is_running,
+    }));
   }
 
   async #readSpending(address: string): Promise<SpendingGroup[]> {
