@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "x402": "tsx --env-file-if-exists=../.env agent-x402.ts",
+    "runaway": "tsx --env-file-if-exists=../.env agent-runaway.ts",
     "mpp-charge": "tsx --env-file-if-exists=../.env agent-mpp-charge.ts",
     "mpp-session": "tsx --env-file-if-exists=../.env agent-mpp-session.ts",
     "verify-hashes": "tsx --env-file-if-exists=../.env verify-hashes.ts",

@@ -2,10 +2,35 @@
 
 A public tracker of what AI agents pay for on Stellar testnet, over [x402](https://www.x402.org) and
 [MPP](https://mpp.dev). Paste an agent's address and get a statement of what it paid, to which
-service, over which protocol.
+service, over which protocol, with a warning when it looks stuck paying in a loop.
 
-**Status:** in progress for Stellar Hacks: Full Orbit. The indexer, the demo payments and
-the agent statement work. Loop detection and alerts come next.
+**Status:** in progress for Stellar Hacks: Full Orbit. The indexer, the agent statement and loop
+detection work. Alerts come next.
+
+## Catching a runaway agent
+
+LumenTab flags an agent that pays **the same amount to the same service 10 times within 10 minutes**.
+Its statement then shows when the loop started, what it has spent, and what 24 hours would cost at
+the speed of its last 10 payments. The warning turns into a record of
+the loop after 2 minutes without a payment. If the agent starts again within 10 minutes, it counts as
+the same loop. The rule is in
+[`apps/indexer/src/loops.ts`](apps/indexer/src/loops.ts).
+
+In the week to 22 December 2026 it flagged 17 of the 1,712 agents that paid on testnet.
+
+To see it work, start LumenTab with `pnpm dev`, open the demo agent, and release a broken one:
+
+```sh
+pnpm --filter @lumentab/demo runaway
+```
+
+The agent needs a price from an API that never sends one, so it pays 0.01 USDC and asks again. It
+stops after 20 payments. In our run on 22 December 2026 it paid every 10 seconds, and LumenTab
+caught it 2.7 seconds after the tenth payment. You need the two funded testnet accounts and the
+facilitator key listed in `.env.example`.
+
+**It can be wrong.** An agent that polls a paid API on purpose looks the same as a stuck one, and a
+loop slower than one payment a minute isn't flagged. Neither is one whose price changes each time.
 
 ## How payments are tagged
 
