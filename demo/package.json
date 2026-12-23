@@ -14,12 +14,12 @@
     "typecheck": "tsc"
   },
   "dependencies": {
+    "@lumentab/api": "workspace:*",
     "@modelcontextprotocol/client": "2.6.0",
     "@stellar/mpp": "0.7.1",
     "@stellar/stellar-sdk": "16.4.1",
     "fastify": "^5.12.10",
     "mppx": "^0.6.29",
-    "viem": "~2.51.0",
-    "@lumentab/api": "workspace:*"
+    "viem": "~2.51.0"
   }
 }
