@@ -1,0 +1,24 @@
+# The API and the indexer, as one service. The web app is on Vercel: see apps/web/vercel.json.
+services:
+  - type: web
+    name: lumentab-api
+    runtime: node
+    region: frankfurt
+    # A free service sleeps after 15 quiet minutes, and a sleeping indexer catches nothing.
+    plan: 0.5c-512mb
+    buildCommand: npx pnpm@9.15.9 install --frozen-lockfile
+    startCommand: npx pnpm@9.15.9 --filter @lumentab/api start
+    healthCheckPath: /health
+    envVars:
+      - { key: NODE_VERSION, value: 22.21.0 }
+      - { key: RUN_INDEXER, value: 'true' }
+      - { key: TRUST_PROXY, value: 'true' }
+      - { key: WEB_URL, value: 'https://lumentab.vercel.app' }
+      - { key: STELLAR_RPC_URL, value: 'https://soroban-testnet.stellar.org' }
+      - { key: USDC_ISSUER, value: GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5 }
+      - { key: USDC_CONTRACT, value: CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA }
+      - { key: X402_FACILITATOR_URL, value: 'https://channels.openzeppelin.com/x402/testnet' }
+      # Render asks for these when you create the service.
+      - { key: DATABASE_URL, sync: false }
+      - { key: SELLER_SECRET_KEY, sync: false }
+      - { key: X402_FACILITATOR_API_KEY, sync: false }
