@@ -200,20 +200,111 @@ main {
   padding-bottom: 4rem;
 }
 
-.home {
+.hero {
   display: grid;
   gap: 1.25rem;
-  max-width: 46rem;
-  padding: clamp(3rem, 12vh, 8rem) 0;
+  justify-items: start;
+  max-width: 48rem;
+  padding: clamp(2.5rem, 9vh, 6rem) 0 clamp(2.5rem, 7vh, 4.5rem);
 }
 
-.home h1 {
-  font-size: 2.5rem;
+.hero h1 {
+  font-size: clamp(2.125rem, 5.5vw, 3.25rem);
+  line-height: 1.08;
+  letter-spacing: -0.03em;
 }
 
-.home p {
-  max-width: 60ch;
+.hero p {
+  max-width: 58ch;
   color: var(--ink-soft);
+}
+
+.hero .lead {
+  font-size: 1.125rem;
+  color: var(--ink);
+}
+
+.hero .address-form {
+  width: 100%;
+}
+
+.release {
+  display: grid;
+  gap: 0.625rem;
+  justify-items: start;
+  padding-block: 0.5rem;
+}
+
+.release button {
+  min-height: 3.25rem;
+  padding-inline: 1.5rem;
+  font-size: 1.0625rem;
+  color: light-dark(#ffffff, #2a0f0d);
+  background: var(--alarm);
+  border-color: var(--alarm);
+}
+
+.release button:hover {
+  background: color-mix(in srgb, var(--alarm) 88%, var(--ink));
+}
+
+.release button:disabled {
+  opacity: 0.75;
+}
+
+.release p {
+  font-size: 0.9375rem;
+}
+
+.release .error {
+  color: var(--alarm);
+}
+
+.section-note {
+  max-width: 70ch;
+  margin-top: 0.375rem;
+  color: var(--ink-soft);
+}
+
+.sheet > .loops-now.active {
+  background: var(--alarm-fill);
+  border-radius: 0.6875rem 0.6875rem 0 0;
+}
+
+.loops-now.active h2 {
+  color: var(--alarm);
+}
+
+.demo-mark {
+  margin-left: 0.5rem;
+  font-size: 0.8125rem;
+  white-space: nowrap;
+  color: var(--ink-soft);
+}
+
+.home-protocols .protocols {
+  grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+  gap: 1.25rem 2.5rem;
+}
+
+.released {
+  display: grid;
+  gap: 0.375rem;
+  margin-bottom: 1rem;
+  padding: 1.25rem var(--gutter);
+  background: var(--sheet);
+  border: 1px solid var(--rule);
+  border-radius: 0.75rem;
+}
+
+.released p {
+  max-width: 75ch;
+  color: var(--ink-soft);
+}
+
+.released [role='status'] {
+  font-weight: 600;
+  color: var(--ink);
 }
 
 /* Statement */
@@ -747,10 +838,6 @@ td.number,
     right: 0;
   }
 
-  .home h1 {
-    font-size: 2rem;
-  }
-
   .site-header {
     flex-wrap: wrap;
     gap: 0.75rem;
@@ -762,11 +849,11 @@ td.number,
     flex-basis: 100%;
   }
 
-  .home .address-form {
+  .hero .address-form {
     flex-direction: column;
   }
 
-  .home .address-form input {
+  .hero .address-form input {
     flex: none;
   }
 

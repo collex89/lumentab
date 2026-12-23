@@ -18,15 +18,19 @@ the same loop. The rule is in
 
 In the week to 22 December 2026 it flagged 17 of the 1,712 agents that paid on testnet.
 
-To see it work, start LumenTab with `pnpm dev`, open the demo agent, and release a broken one:
+To see it work, press **Release a runaway agent** on the home page. LumenTab creates a new testnet
+wallet and lets loose an agent that needs a price from an API that never sends one, so it pays 0.01
+USDC and asks again. The warning appears after about 50 seconds. The agent holds only 0.15 USDC and
+stops when that's gone. The USDC goes to the account that funds the next agent.
+
+The same thing from a terminal, with `pnpm dev` running:
 
 ```sh
 pnpm --filter @lumentab/demo runaway
 ```
 
-The agent needs a price from an API that never sends one, so it pays 0.01 USDC and asks again. It
-stops after 20 payments. In our run on 22 December 2026 it paid every 10 seconds, and LumenTab
-caught it 2.7 seconds after the tenth payment. You need the two funded testnet accounts and the
+This one pays once at a time from the demo account and stops after 20 payments. On 22 December 2026
+LumenTab caught it 2.7 seconds after the tenth payment. Both need the seller account and
 facilitator key listed in `.env.example`.
 
 **It can be wrong.** An agent that polls a paid API on purpose looks the same as a stuck one, and a
@@ -116,16 +120,25 @@ kept.
 
 ### API
 
-| Endpoint                               | Returns                                                                 |
-| -------------------------------------- | ----------------------------------------------------------------------- |
-| `GET /agents/:address/statement`       | Totals by day, service and protocol, and the 50 newest payments         |
-| `GET /agents/:address/payments?before` | Older payments. Pass the last page's `nextBefore` as `before`           |
-| `POST /agents/:address/watches`        | Turns on alerts for `{ "webhookUrl": "https://…" }` and returns an `id` |
-| `DELETE /watches/:id`                  | Turns them off                                                          |
-| `GET /agents/:address/statement.csv`   | Every payment as a CSV file                                             |
+| Endpoint                               | Returns                                                                    |
+| -------------------------------------- | -------------------------------------------------------------------------- |
+| `GET /agents/:address/statement`       | Totals by day, service and protocol, and the 50 newest payments            |
+| `GET /agents/:address/payments?before` | Older payments. Pass the last page's `nextBefore` as `before`              |
+| `GET /overview`                        | Loops running now, recent loops and totals by protocol, across every agent |
+| `POST /demo/agents`                    | Releases a runaway demo agent and returns its `address`                    |
+| `POST /agents/:address/watches`        | Turns on alerts for `{ "webhookUrl": "https://…" }` and returns an `id`    |
+| `DELETE /watches/:id`                  | Turns them off                                                             |
+| `GET /agents/:address/statement.csv`   | Every payment as a CSV file                                                |
 
 Days are UTC. Amounts are USDC, sent as strings so no digits are lost. Each payment is `confirmed` or
 `likely`, following the table above.
+
+## Host it
+
+[`render.yaml`](render.yaml) runs the API and the indexer as one service on Render. It needs a plan that
+stays awake, because a sleeping indexer catches nothing. [`apps/web/vercel.json`](apps/web/vercel.json)
+serves the web app from Vercel, with `apps/web` as the root directory, and passes `/api` and `/mcp` on
+to Render.
 
 ## Tests
 

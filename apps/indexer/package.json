@@ -8,13 +8,13 @@
     "once": "tsx --env-file-if-exists=../../.env src/index.ts --once",
     "backfill": "tsx --env-file-if-exists=../../.env src/backfill.ts",
     "capture-fixtures": "tsx --env-file-if-exists=../../.env scripts/capture-fixtures.ts",
-    "build": "tsc -p tsconfig.build.json",
-    "start": "node dist/index.js",
+    "start": "node --import tsx src/index.ts",
     "typecheck": "tsc"
   },
   "dependencies": {
     "@stellar/stellar-sdk": "17.4.0",
-    "pg": "8"
+    "pg": "8",
+    "tsx": "^4.23.16"
   },
   "devDependencies": {
     "@electric-sql/pglite": "^0.6.3",
@@ -22,6 +22,7 @@
     "@types/pg": "^8.23.1"
   },
   "exports": {
+    ".": "./src/run.ts",
     "./testing": "./src/testing/database.ts"
   }
 }

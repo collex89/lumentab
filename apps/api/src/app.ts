@@ -1,9 +1,11 @@
+import rateLimit from '@fastify/rate-limit';
 import Fastify from 'fastify';
 import { INVALID_ADDRESS, isAddress } from './address.js';
 import { toCsv } from './csv.js';
 import type { Database } from './database.js';
+import { TooManyAgentsError, type RunawayAgents } from './demo/runaway.js';
 import { buildMcpHandler } from './mcp.js';
-import type { Watch } from './types.js';
+import type { Overview, ReleasedAgent, Watch } from './types.js';
 
 const PAGE_SIZE = 50;
 
@@ -11,15 +13,27 @@ interface AgentRoute {
   Params: { address: string };
 }
 
-interface AppOptions {
+export interface AppOptions {
   database: Database;
   logger?: boolean;
   /** Allows webhooks on this computer. */
   allowLocalWebhooks?: boolean;
+  /** Set when running behind a proxy, so limits apply to each visitor and not to the proxy. */
+  trustProxy?: boolean;
+  /** The demo behind the home page's button, and the address its agents pay. */
+  demo?: { agents: Pick<RunawayAgents, 'release'>; service: string };
 }
 
-export function buildApp({ database, logger = false, allowLocalWebhooks = false }: AppOptions) {
-  const app = Fastify({ logger });
+const perMinute = (max: number) => ({ rateLimit: { max, timeWindow: '1 minute' } });
+
+export function buildApp({
+  database,
+  logger = false,
+  allowLocalWebhooks = false,
+  trustProxy = false,
+  demo,
+}: AppOptions) {
+  const app = Fastify({ logger, trustProxy });
 
   app.setErrorHandler((error: Error & { statusCode?: number }, request, reply) => {
     const status = error.statusCode ?? 500;
@@ -30,12 +44,47 @@ export function buildApp({ database, logger = false, allowLocalWebhooks = false 
       .send({ error: 'LumenTab could not do that right now. Try again shortly.' });
   });
 
-  app.get('/health', async () => ({ status: 'ok' }));
+  // An open statement asks 12 times a minute, so this leaves room for a shared connection.
+  app.register(rateLimit, perMinute(300).rateLimit);
 
-  const handleMcp = buildMcpHandler(database);
-  app.all('/mcp', async (request, reply) => {
-    reply.hijack();
-    await handleMcp(request.raw, reply.raw, request.body);
+  app.register(async (routes) => {
+    routes.get('/health', async () => ({ status: 'ok' }));
+
+    routes.get('/overview', async (): Promise<Overview> => {
+      const overview = await database.readOverview(demo?.service);
+      return { ...overview, canRelease: demo !== undefined };
+    });
+
+    const handleMcp = buildMcpHandler(database);
+    routes.all('/mcp', async (request, reply) => {
+      reply.hijack();
+      await handleMcp(request.raw, reply.raw, request.body);
+    });
+
+    if (demo) {
+      routes.post('/demo/agents', { config: perMinute(2) }, async (_request, reply) => {
+        try {
+          const address = await demo.agents.release();
+          return await reply.code(201).send({ address } satisfies ReleasedAgent);
+        } catch (error) {
+          if (!(error instanceof TooManyAgentsError)) throw error;
+          return reply.code(429).send({ error: error.message });
+        }
+      });
+    }
+
+    routes.delete<{ Params: { id: string } }>(
+      '/watches/:id',
+      {
+        schema: {
+          params: { type: 'object', properties: { id: { type: 'string', format: 'uuid' } } },
+        },
+      },
+      async ({ params }, reply) =>
+        (await database.removeWatch(params.id))
+          ? reply.code(204).send()
+          : reply.code(404).send({ error: 'That alert is already off.' }),
+    );
   });
 
   app.register(async (agents) => {
@@ -72,6 +121,7 @@ export function buildApp({ database, logger = false, allowLocalWebhooks = false 
     agents.post<AgentRoute & { Body: { webhookUrl: string } }>(
       '/agents/:address/watches',
       {
+        config: perMinute(30),
         schema: {
           body: {
             type: 'object',
@@ -95,19 +145,6 @@ export function buildApp({ database, logger = false, allowLocalWebhooks = false 
       },
     );
   });
-
-  app.delete<{ Params: { id: string } }>(
-    '/watches/:id',
-    {
-      schema: {
-        params: { type: 'object', properties: { id: { type: 'string', format: 'uuid' } } },
-      },
-    },
-    async ({ params }, reply) =>
-      (await database.removeWatch(params.id))
-        ? reply.code(204).send()
-        : reply.code(404).send({ error: 'That alert is already off.' }),
-  );
 
   return app;
 }

@@ -6,7 +6,9 @@ import { ApiError, csvUrl, fetchStatement } from './api';
 import { DayChart } from './DayChart';
 import { addUsdc, formatMinute, plural, usdc } from './format';
 import { Loops } from './Loops';
+import { isReleased } from './navigation';
 import { Payments } from './Payments';
+import { ReleasedNote } from './ReleasedNote';
 import { ServiceLink } from './ServiceLink';
 import { describeTag, TagLabel } from './tags';
 
@@ -82,10 +84,15 @@ export function StatementPage({ address }: { address: string }) {
   }
 
   const { statement } = loaded;
-  return statement.total.payments === 0 ? (
-    <EmptyStatement statement={statement} />
-  ) : (
-    <FullStatement statement={statement} />
+  return (
+    <>
+      {isReleased() && <ReleasedNote statement={statement} />}
+      {statement.total.payments > 0 ? (
+        <FullStatement statement={statement} />
+      ) : (
+        !isReleased() && <EmptyStatement statement={statement} />
+      )}
+    </>
   );
 }
 

@@ -1,8 +1,13 @@
-import type { PaymentPage, Statement, Watch } from '@lumentab/api/types';
+import type { Overview, PaymentPage, ReleasedAgent, Statement, Watch } from '@lumentab/api/types';
 
 const agentUrl = (address: string) => `/api/agents/${encodeURIComponent(address)}`;
 
 export const csvUrl = (address: string) => `${agentUrl(address)}/statement.csv`;
+
+export const fetchOverview = (signal: AbortSignal) =>
+  request<Overview>('/api/overview', { signal });
+
+export const releaseAgent = () => request<ReleasedAgent>('/api/demo/agents', { method: 'POST' });
 
 export const fetchStatement = (address: string, signal: AbortSignal) =>
   request<Statement>(`${agentUrl(address)}/statement`, { signal });

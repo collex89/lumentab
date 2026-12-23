@@ -2,24 +2,31 @@ import { HTTPFacilitatorClient } from '@x402/core/server';
 import { paymentMiddleware, x402ResourceServer } from '@x402/fastify';
 import { ExactStellarScheme } from '@x402/stellar/exact/server';
 import Fastify from 'fastify';
-import { NETWORK, requireEnv } from './config.js';
+
+export const NETWORK = 'stellar:testnet' as const;
 
 /** Paid endpoints and their USDC prices. */
 export const X402_PRICES = { '/quote': '0.01', '/report': '0.50' } as const;
 
+export interface PaidApiOptions {
+  /** The address that gets paid. */
+  seller: string;
+  facilitatorUrl: string;
+  facilitatorKey: string;
+}
+
 /** Seller API whose endpoints are paid over x402 and settled by OpenZeppelin Channels. */
-export function buildX402Api() {
-  const headers = { Authorization: `Bearer ${requireEnv('X402_FACILITATOR_API_KEY')}` };
+export function buildPaidApi({ seller, facilitatorUrl, facilitatorKey }: PaidApiOptions) {
+  const headers = { Authorization: `Bearer ${facilitatorKey}` };
   const facilitator = new HTTPFacilitatorClient({
-    url: requireEnv('X402_FACILITATOR_URL'),
+    url: facilitatorUrl,
     createAuthHeaders: async () => ({ verify: headers, settle: headers, supported: headers }),
   });
-  const payTo = requireEnv('SELLER_PUBLIC_KEY');
   const accepts = (path: keyof typeof X402_PRICES) => ({
     scheme: 'exact',
     network: NETWORK,
     price: `$${X402_PRICES[path]}`,
-    payTo,
+    payTo: seller,
   });
 
   const app = Fastify();

@@ -32,7 +32,7 @@ Only work from Dec 14 counts.
 1. Agent statement: API, React page, CSV
 2. Loop detection, 24-hour cost estimate, and demo/agent-runaway.ts, a broken agent we catch live
 3. Webhook alerts, and an MCP server so an agent can check itself
-4. Small home page, deploy
+4. Small home page with a "Release a runaway agent" button, deploy
 5. README and polish, then submit
 
 If time runs short, cut the MCP server first, then the webhook. Never cut step 2.

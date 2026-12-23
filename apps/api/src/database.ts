@@ -1,11 +1,24 @@
 import pg from 'pg';
 import { summarize, toTag, type PaymentType, type SpendingGroup } from './statement.js';
-import type { Loop, PaymentPage, Statement, StatementPayment } from './types.js';
+import type {
+  AgentLoop,
+  Loop,
+  Overview,
+  PaymentPage,
+  Statement,
+  StatementPayment,
+} from './types.js';
 import { toUsdc } from './usdc.js';
 
 /** What counts as spending. In a session, only the seller's withdrawal does. */
-const SPENT_BY_AGENT = `payer = $1 and type <> 'plain'
-  and (session_event is null or session_event = 'withdraw')`;
+const IS_SPENDING = `type <> 'plain' and (session_event is null or session_event = 'withdraw')`;
+const SPENT_BY_AGENT = `payer = $1 and ${IS_SPENDING}`;
+
+const IS_RUNNING = `(last_paid_at > now() - interval '2 minutes')`;
+const LOOP_COLUMNS = `payer, service, amount::text, payments, spent::text, daily_cost::text,
+  started_at, last_paid_at, ${IS_RUNNING} as is_running`;
+/** How many loops the home page lists at most, of each kind. */
+const LOOPS_SHOWN = 8;
 
 interface PaymentRow {
   event_id: string;
@@ -18,6 +31,7 @@ interface PaymentRow {
 }
 
 interface LoopRow {
+  payer: string;
   service: string;
   amount: string;
   payments: number;
@@ -86,23 +100,54 @@ export class Database {
 
   async readLoops(address: string): Promise<Loop[]> {
     const { rows } = await this.#pool.query<LoopRow>(
-      `select service, amount::text, payments, spent::text, daily_cost::text, started_at,
-         last_paid_at, last_paid_at > now() - interval '2 minutes' as is_running
-       from loops
-       where payer = $1
-       order by last_paid_at desc`,
+      `select ${LOOP_COLUMNS} from loops where payer = $1 order by last_paid_at desc`,
       [address],
     );
-    return rows.map((row) => ({
-      service: row.service,
-      amount: toUsdc(BigInt(row.amount)),
-      payments: row.payments,
-      spent: toUsdc(BigInt(row.spent)),
-      dailyCost: toUsdc(BigInt(row.daily_cost)),
-      startedAt: row.started_at.toISOString(),
-      lastPaidAt: row.last_paid_at.toISOString(),
-      isRunning: row.is_running,
-    }));
+    return rows.map(toLoop);
+  }
+
+  /** What's happening across every agent. `demoService` is who our own demo agents pay. */
+  async readOverview(demoService?: string): Promise<Omit<Overview, 'canRelease'>> {
+    const demo = [demoService ?? ''];
+    const [running, recent, counts, tags, coverage] = await Promise.all([
+      this.#pool.query<LoopRow>(
+        `select ${LOOP_COLUMNS} from loops where ${IS_RUNNING}
+         order by daily_cost desc limit ${LOOPS_SHOWN}`,
+      ),
+      this.#pool.query<LoopRow>(
+        `select ${LOOP_COLUMNS} from loops where not ${IS_RUNNING} and service <> $1
+         order by last_paid_at desc limit ${LOOPS_SHOWN}`,
+        demo,
+      ),
+      this.#pool.query<{ agents: number; looping: number }>(
+        `select (select count(distinct payer)::int from payments
+             where ${IS_SPENDING} and to_address <> $1) as agents,
+           (select count(distinct payer)::int from loops where service <> $1) as looping`,
+        demo,
+      ),
+      this.#pool.query<{ type: PaymentType; payments: number; units: string }>(
+        `select type, count(*)::int as payments, sum(amount)::text as units
+         from payments where ${IS_SPENDING} group by type order by payments desc`,
+      ),
+      this.#readCoverage(),
+    ]);
+    const toAgentLoop = (row: LoopRow): AgentLoop => ({
+      ...toLoop(row),
+      agent: row.payer,
+      isDemo: row.service === demoService,
+    });
+    return {
+      running: running.rows.map(toAgentLoop),
+      recent: recent.rows.map(toAgentLoop),
+      agents: counts.rows[0]!.agents,
+      loopingAgents: counts.rows[0]!.looping,
+      byTag: tags.rows.map(({ type, payments, units }) => ({
+        ...toTag(type),
+        payments,
+        amount: toUsdc(BigInt(units)),
+      })),
+      coverage,
+    };
   }
 
   /** Adds a watch, or finds the one that exists. Returns its ID, or null if there are too many. */
@@ -165,6 +210,17 @@ export class Database {
     await this.#pool.end();
   }
 }
+
+const toLoop = (row: LoopRow): Loop => ({
+  service: row.service,
+  amount: toUsdc(BigInt(row.amount)),
+  payments: row.payments,
+  spent: toUsdc(BigInt(row.spent)),
+  dailyCost: toUsdc(BigInt(row.daily_cost)),
+  startedAt: row.started_at.toISOString(),
+  lastPaidAt: row.last_paid_at.toISOString(),
+  isRunning: row.is_running,
+});
 
 const toPayment = (row: PaymentRow): StatementPayment => ({
   id: row.event_id,

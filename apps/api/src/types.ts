@@ -43,6 +43,30 @@ export interface Loop {
   isRunning: boolean;
 }
 
+/** A loop shown away from its agent's statement. */
+export interface AgentLoop extends Loop {
+  agent: string;
+  /** Whether it's one of our own broken agents, released to show the detection working. */
+  isDemo: boolean;
+}
+
+export interface Overview {
+  running: AgentLoop[];
+  /** The newest finished loops, without our own demos. */
+  recent: AgentLoop[];
+  /** Agents that have paid, and how many of them have looped, without our own demos. */
+  agents: number;
+  loopingAgents: number;
+  byTag: (Tag & Total)[];
+  coverage: Statement['coverage'];
+  /** Whether visitors can release a demo agent. */
+  canRelease: boolean;
+}
+
+export interface ReleasedAgent {
+  address: string;
+}
+
 export interface StatementPayment extends Tag {
   id: string;
   paidAt: string;

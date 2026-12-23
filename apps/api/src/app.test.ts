@@ -1,8 +1,9 @@
 import { AGENT, SELLER, startTestDatabase, type TestDatabase } from '@lumentab/indexer/testing';
 import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client';
-import { afterAll, beforeAll, beforeEach, expect, test } from 'vitest';
+import { afterAll, beforeAll, beforeEach, expect, test, vi } from 'vitest';
 import { buildApp } from './app.js';
 import { Database } from './database.js';
+import { TooManyAgentsError } from './demo/runaway.js';
 import type { PaymentPage, Statement } from './types.js';
 
 let testDatabase: TestDatabase;
@@ -231,4 +232,42 @@ test('an agent can check its own spending over MCP', async () => {
   } finally {
     await client.close();
   }
+});
+
+test('the overview shows loops running now, and keeps our own demos out of the numbers', async () => {
+  await saveMany(10, (index) => new Date(Date.now() - (10 - index) * 6_000));
+  const read = async (demoService?: string) => database.readOverview(demoService);
+  expect(await read()).toMatchObject({
+    running: [{ agent: AGENT, service: SELLER, payments: 10, isDemo: false }],
+    recent: [],
+    agents: 1,
+    loopingAgents: 1,
+    byTag: [{ protocol: 'x402', certainty: 'confirmed', payments: 10, amount: '0.0072' }],
+  });
+  expect(await read(SELLER)).toMatchObject({
+    running: [{ isDemo: true }],
+    agents: 0,
+    loopingAgents: 0,
+  });
+
+  await testDatabase.exec(`update loops set last_paid_at = now() - interval '1 hour'`);
+  expect(await read()).toMatchObject({ running: [], recent: [{ agent: AGENT }] });
+  expect(await read(SELLER)).toMatchObject({ running: [], recent: [] });
+  expect((await app.inject('/overview')).json()).toMatchObject({ agents: 1, canRelease: false });
+});
+
+test('releasing a demo agent is off without its settings, and limited with them', async () => {
+  const release = (target: typeof app) => target.inject({ method: 'POST', url: '/demo/agents' });
+  expect((await release(app)).statusCode).toBe(404);
+
+  const agents = { release: vi.fn(async () => AGENT) };
+  const demoApp = buildApp({ database, demo: { agents, service: SELLER } });
+  const first = await release(demoApp);
+  expect([first.statusCode, first.json()]).toEqual([201, { address: AGENT }]);
+  agents.release.mockRejectedValueOnce(new TooManyAgentsError('Try again in a minute.'));
+  const busy = await release(demoApp);
+  expect([busy.statusCode, busy.json()]).toEqual([429, { error: 'Try again in a minute.' }]);
+  expect((await release(demoApp)).statusCode).toBe(429);
+  expect(agents.release).toHaveBeenCalledTimes(2);
+  await demoApp.close();
 });

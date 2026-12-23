@@ -1,14 +1,14 @@
 import { decodePaymentResponseHeader, wrapFetchWithPayment, x402Client } from '@x402/fetch';
 import { createEd25519Signer } from '@x402/stellar';
 import { ExactStellarScheme } from '@x402/stellar/exact/client';
-import { NETWORK, requireEnv, RPC_URL } from './config.js';
+import { NETWORK } from './paid-api.js';
 
 /** An agent that pays whatever an x402 API asks for. */
-export function createPayingAgent() {
-  const signer = createEd25519Signer(requireEnv('AGENT_SECRET_KEY'), NETWORK);
+export function createPayingAgent(secretKey: string, rpcUrl: string) {
+  const signer = createEd25519Signer(secretKey, NETWORK);
   const client = new x402Client().register(
     NETWORK,
-    new ExactStellarScheme(signer, { url: RPC_URL }),
+    new ExactStellarScheme(signer, { url: rpcUrl }),
   );
   const paidFetch = wrapFetchWithPayment(fetch, client);
 

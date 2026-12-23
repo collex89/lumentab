@@ -7,9 +7,9 @@
  * that it's looping.
  */
 import { setTimeout as sleep } from 'node:timers/promises';
+import { X402_PRICES } from '@lumentab/api/demo/paid-api';
 import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client';
-import { buildX402Api, X402_PRICES } from './x402-api.js';
-import { createPayingAgent } from './x402-client.js';
+import { buildDemoApi, createDemoAgent } from './x402.js';
 
 const MAX_PAYMENTS = 20;
 const checksItself = process.argv.includes('--check');
@@ -23,7 +23,7 @@ interface Loop {
   isRunning: boolean;
 }
 
-const agent = createPayingAgent();
+const agent = createDemoAgent();
 const released = Date.now();
 const secondsSince = (time: number) => ((Date.now() - time) / 1000).toFixed(1);
 const log = (message: string) => console.log(`${secondsSince(released).padStart(6)}s  ${message}`);
@@ -77,7 +77,7 @@ if (checksItself) {
   await lumentab.connect(new StreamableHTTPClientTransport(new URL('/mcp', LUMENTAB_API)));
 }
 
-const api = buildX402Api();
+const api = buildDemoApi();
 const baseUrl = await api.listen({ port: 0, host: '127.0.0.1' });
 const watching = new AbortController();
 const caught = watchLumenTab(watching.signal);
