@@ -1,4 +1,5 @@
 import { AGENT, SELLER, startTestDatabase, type TestDatabase } from '@lumentab/indexer/testing';
+import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client';
 import { afterAll, beforeAll, beforeEach, expect, test } from 'vitest';
 import { buildApp } from './app.js';
 import { Database } from './database.js';
@@ -165,4 +166,69 @@ test('a database failure does not leak its details', async () => {
   expect(response.statusCode).toBe(500);
   expect(response.body).not.toMatch(/hunter2|127\.0\.0\.1|ECONNREFUSED/);
   await unreachable.close();
+});
+
+const addWatch = (webhookUrl: unknown, address = AGENT) =>
+  app.inject({ method: 'POST', url: `/agents/${address}/watches`, payload: { webhookUrl } });
+const removeWatch = (id: string) => app.inject({ method: 'DELETE', url: `/watches/${id}` });
+
+test('a watch can be added, added again without a copy, and removed', async () => {
+  const response = await addWatch('https://example.com/hook');
+  expect(response.statusCode).toBe(201);
+  const { id } = response.json<{ id: string }>();
+  expect((await addWatch('https://example.com/hook')).json()).toEqual({ id });
+  expect(await testDatabase.rows('select address, webhook_url from watches')).toEqual([
+    { address: AGENT, webhook_url: 'https://example.com/hook' },
+  ]);
+
+  expect((await removeWatch(id)).statusCode).toBe(204);
+  expect((await removeWatch(id)).statusCode).toBe(404);
+  expect((await removeWatch('not-an-id')).statusCode).toBe(400);
+});
+
+test('a watch needs a valid agent and an HTTPS webhook', async () => {
+  for (const url of ['nonsense', 'http://example.com', 'file:///etc/passwd', undefined]) {
+    expect((await addWatch(url)).statusCode, String(url)).toBe(400);
+  }
+  expect((await addWatch('https://example.com', 'GNOPE')).statusCode).toBe(400);
+  expect(await testDatabase.rows('select 1 from watches')).toEqual([]);
+});
+
+test('an agent can only have so many watches', async () => {
+  const codes = [];
+  for (let index = 0; index < 21; index++) {
+    codes.push((await addWatch(`https://example.com/${index}`)).statusCode);
+  }
+  expect(codes).toEqual([...Array(20).fill(201), 409]);
+  expect((await addWatch('https://example.com/3')).statusCode).toBe(201);
+});
+
+test('an agent can check its own spending over MCP', async () => {
+  const baseUrl = await app.listen({ port: 0, host: '127.0.0.1' });
+  const client = new Client({ name: 'test', version: '1.0.0' });
+  await client.connect(new StreamableHTTPClientTransport(new URL('/mcp', baseUrl)));
+  try {
+    const { tools } = await client.listTools();
+    expect(tools.map(({ name }) => name).sort()).toEqual(['check_spending', 'get_statement']);
+
+    const call = (name: string, address = AGENT) =>
+      client.callTool({ name, arguments: { address } });
+    expect((await call('check_spending')).structuredContent).toMatchObject({ isLooping: false });
+
+    await saveMany(10, (index) => new Date(Date.now() - (10 - index) * 6_000));
+    const check = await call('check_spending');
+    expect(check.structuredContent).toMatchObject({
+      isLooping: true,
+      loops: [{ service: SELLER, amount: '0.00072', payments: 10, dailyCost: '10.368' }],
+    });
+    expect(JSON.stringify(check.structuredContent)).toContain('Stop these payments now');
+
+    expect((await call('get_statement')).structuredContent).toMatchObject({
+      total: { amount: '0.0072', payments: 10 },
+      hasOlderPayments: false,
+    });
+    expect((await call('check_spending', 'GNOPE')).isError).toBe(true);
+  } finally {
+    await client.close();
+  }
 });

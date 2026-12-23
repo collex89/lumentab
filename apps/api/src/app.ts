@@ -1,7 +1,9 @@
-import { StrKey } from '@stellar/stellar-sdk';
 import Fastify from 'fastify';
+import { INVALID_ADDRESS, isAddress } from './address.js';
 import { toCsv } from './csv.js';
 import type { Database } from './database.js';
+import { buildMcpHandler } from './mcp.js';
+import type { Watch } from './types.js';
 
 const PAGE_SIZE = 50;
 
@@ -9,25 +11,37 @@ interface AgentRoute {
   Params: { address: string };
 }
 
-export function buildApp({ database, logger = false }: { database: Database; logger?: boolean }) {
+interface AppOptions {
+  database: Database;
+  logger?: boolean;
+  /** Allows webhooks on this computer. */
+  allowLocalWebhooks?: boolean;
+}
+
+export function buildApp({ database, logger = false, allowLocalWebhooks = false }: AppOptions) {
   const app = Fastify({ logger });
 
   app.setErrorHandler((error: Error & { statusCode?: number }, request, reply) => {
     const status = error.statusCode ?? 500;
     if (status < 500) return reply.code(status).send({ error: error.message });
     request.log.error(error);
-    return reply.code(500).send({ error: 'The statement could not be loaded. Try again shortly.' });
+    return reply
+      .code(500)
+      .send({ error: 'LumenTab could not do that right now. Try again shortly.' });
   });
 
   app.get('/health', async () => ({ status: 'ok' }));
 
+  const handleMcp = buildMcpHandler(database);
+  app.all('/mcp', async (request, reply) => {
+    reply.hijack();
+    await handleMcp(request.raw, reply.raw, request.body);
+  });
+
   app.register(async (agents) => {
     agents.addHook<AgentRoute>('preHandler', async (request, reply) => {
-      const { address } = request.params;
-      if (StrKey.isValidEd25519PublicKey(address) || StrKey.isValidContract(address)) return;
-      return reply.code(400).send({
-        error: 'That is not a valid Stellar address. Addresses start with G or C and are 56 long.',
-      });
+      if (isAddress(request.params.address)) return;
+      return reply.code(400).send({ error: INVALID_ADDRESS });
     });
 
     agents.get<AgentRoute>('/agents/:address/statement', ({ params }) =>
@@ -54,7 +68,46 @@ export function buildApp({ database, logger = false }: { database: Database; log
         .header('content-disposition', `attachment; filename="lumentab-${params.address}.csv"`)
         .send(toCsv(payments));
     });
+
+    agents.post<AgentRoute & { Body: { webhookUrl: string } }>(
+      '/agents/:address/watches',
+      {
+        schema: {
+          body: {
+            type: 'object',
+            required: ['webhookUrl'],
+            properties: { webhookUrl: { type: 'string', maxLength: 500 } },
+          },
+        },
+      },
+      async ({ params, body }, reply) => {
+        const url = URL.parse(body.webhookUrl);
+        const isAllowed =
+          url?.protocol === 'https:' || (allowLocalWebhooks && url?.protocol === 'http:');
+        if (!url || !isAllowed) {
+          return reply
+            .code(400)
+            .send({ error: 'The webhook must be a URL starting with https://.' });
+        }
+        const id = await database.addWatch(params.address, url.href);
+        if (!id) return reply.code(409).send({ error: 'This agent has too many alerts already.' });
+        return reply.code(201).send({ id } satisfies Watch);
+      },
+    );
   });
+
+  app.delete<{ Params: { id: string } }>(
+    '/watches/:id',
+    {
+      schema: {
+        params: { type: 'object', properties: { id: { type: 'string', format: 'uuid' } } },
+      },
+    },
+    async ({ params }, reply) =>
+      (await database.removeWatch(params.id))
+        ? reply.code(204).send()
+        : reply.code(404).send({ error: 'That alert is already off.' }),
+  );
 
   return app;
 }

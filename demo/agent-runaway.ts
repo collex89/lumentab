@@ -2,12 +2,17 @@
  * A deliberately broken agent, for watching LumenTab catch it. It needs a price, but the API it
  * pays never sends one, so it pays and asks again. A real agent with this bug would never stop.
  * This one stops after MAX_PAYMENTS.
+ *
+ * With --check, it asks LumenTab's MCP server about itself after each payment, and stops when told
+ * that it's looping.
  */
 import { setTimeout as sleep } from 'node:timers/promises';
+import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client';
 import { buildX402Api, X402_PRICES } from './x402-api.js';
 import { createPayingAgent } from './x402-client.js';
 
 const MAX_PAYMENTS = 20;
+const checksItself = process.argv.includes('--check');
 const LUMENTAB_API = process.env.LUMENTAB_API_URL ?? 'http://localhost:3001';
 
 interface Loop {
@@ -49,6 +54,16 @@ async function watchLumenTab(signal: AbortSignal): Promise<boolean> {
   return false;
 }
 
+/** Asks LumenTab, over MCP, whether this agent is looping. Returns its advice if so. */
+async function findLoop(lumentab: Client): Promise<string | null> {
+  const { structuredContent } = await lumentab.callTool({
+    name: 'check_spending',
+    arguments: { address: agent.address },
+  });
+  const { isLooping, advice } = structuredContent as { isLooping: boolean; advice: string };
+  return isLooping ? advice : null;
+}
+
 const reachable = await fetch(`${LUMENTAB_API}/health`).then(
   ({ ok }) => ok,
   () => false,
@@ -57,12 +72,20 @@ if (!reachable) {
   throw new Error(`LumenTab isn't running at ${LUMENTAB_API}. Start it with pnpm dev first.`);
 }
 
+const lumentab = new Client({ name: 'runaway-agent', version: '1.0.0' });
+if (checksItself) {
+  await lumentab.connect(new StreamableHTTPClientTransport(new URL('/mcp', LUMENTAB_API)));
+}
+
 const api = buildX402Api();
 const baseUrl = await api.listen({ port: 0, host: '127.0.0.1' });
 const watching = new AbortController();
 const caught = watchLumenTab(watching.signal);
 
-log(`Released ${agent.address}, capped at ${MAX_PAYMENTS} payments`);
+log(
+  `Released ${agent.address}, capped at ${MAX_PAYMENTS} payments` +
+    (checksItself ? ', checking itself with LumenTab' : ''),
+);
 try {
   let price: unknown;
   while (price === undefined) {
@@ -73,6 +96,12 @@ try {
     const { body, hash } = await agent.buy(`${baseUrl}/quote`);
     paidAt.push(Date.now());
     log(`Payment ${paidAt.length}: ${X402_PRICES['/quote']} USDC, tx ${hash.slice(0, 8)}`);
+    const advice = checksItself ? await findLoop(lumentab) : null;
+    if (advice) {
+      log(`LumenTab says: ${advice}`);
+      log(`STOPPED ITSELF after ${paidAt.length} payments.`);
+      break;
+    }
     price = body.price; // The bug: the API answers, but never with a price.
   }
   // Give LumenTab time to see the last payments.
@@ -83,5 +112,6 @@ try {
   }
 } finally {
   watching.abort();
+  await lumentab.close();
   await api.close();
 }

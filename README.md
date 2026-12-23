@@ -4,8 +4,8 @@ A public tracker of what AI agents pay for on Stellar testnet, over [x402](https
 [MPP](https://mpp.dev). Paste an agent's address and get a statement of what it paid, to which
 service, over which protocol, with a warning when it looks stuck paying in a loop.
 
-**Status:** in progress for Stellar Hacks: Full Orbit. The indexer, the agent statement and loop
-detection work. Alerts come next.
+**Status:** in progress for Stellar Hacks: Full Orbit. The indexer, the agent statement, loop detection,
+alerts and the MCP server work. A hosted version comes next.
 
 ## Catching a runaway agent
 
@@ -31,6 +31,34 @@ facilitator key listed in `.env.example`.
 
 **It can be wrong.** An agent that polls a paid API on purpose looks the same as a stuck one, and a
 loop slower than one payment a minute isn't flagged. Neither is one whose price changes each time.
+
+### Get told about it
+
+Turn on **Loop alerts** on an agent's statement with a Discord, Slack or any other webhook URL. You
+get one message when a loop starts and one when it stops, never one per payment. A loop counts as
+stopped after 10 minutes without a payment. Failed messages are tried again for about 15 minutes.
+
+Webhooks must use HTTPS, and LumenTab won't call private addresses or follow redirects. To try it
+with a webhook on your own computer, set `ALLOW_LOCAL_WEBHOOKS=true` in `.env`.
+
+### Let an agent check itself
+
+LumenTab is also an MCP server, at `/mcp` on the API, with no key or setup:
+
+```sh
+claude mcp add --transport http lumentab http://localhost:3001/mcp
+```
+
+| Tool             | Tells the agent                                                                    |
+| ---------------- | ---------------------------------------------------------------------------------- |
+| `check_spending` | Whether it is looping now, what that has cost, and what 24 hours would cost        |
+| `get_statement`  | Its totals by day, service and protocol, its past loops and its 10 newest payments |
+
+The same broken agent, checking itself after each payment, stops on its own:
+
+```sh
+pnpm --filter @lumentab/demo runaway:checked
+```
 
 ## How payments are tagged
 
@@ -88,11 +116,13 @@ kept.
 
 ### API
 
-| Endpoint                               | Returns                                                         |
-| -------------------------------------- | --------------------------------------------------------------- |
-| `GET /agents/:address/statement`       | Totals by day, service and protocol, and the 50 newest payments |
-| `GET /agents/:address/payments?before` | Older payments. Pass the last page's `nextBefore` as `before`   |
-| `GET /agents/:address/statement.csv`   | Every payment as a CSV file                                     |
+| Endpoint                               | Returns                                                                 |
+| -------------------------------------- | ----------------------------------------------------------------------- |
+| `GET /agents/:address/statement`       | Totals by day, service and protocol, and the 50 newest payments         |
+| `GET /agents/:address/payments?before` | Older payments. Pass the last page's `nextBefore` as `before`           |
+| `POST /agents/:address/watches`        | Turns on alerts for `{ "webhookUrl": "https://…" }` and returns an `id` |
+| `DELETE /watches/:id`                  | Turns them off                                                          |
+| `GET /agents/:address/statement.csv`   | Every payment as a CSV file                                             |
 
 Days are UTC. Amounts are USDC, sent as strings so no digits are lost. Each payment is `confirmed` or
 `likely`, following the table above.

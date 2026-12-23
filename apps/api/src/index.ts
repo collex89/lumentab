@@ -6,5 +6,9 @@ if (!DATABASE_URL) {
   throw new Error('DATABASE_URL is not set. Copy .env.example to .env and fill it in.');
 }
 
-const app = buildApp({ database: new Database(DATABASE_URL), logger: true });
+const app = buildApp({
+  database: new Database(DATABASE_URL),
+  logger: true,
+  allowLocalWebhooks: process.env.ALLOW_LOCAL_WEBHOOKS === 'true',
+});
 await app.listen({ port: Number(PORT), host: '0.0.0.0' });

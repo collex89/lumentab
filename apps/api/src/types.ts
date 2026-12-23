@@ -76,3 +76,8 @@ export interface Statement extends PaymentPage {
   /** The period LumenTab has indexed, for every agent. Null while the database is empty. */
   coverage: { from: string; to: string } | null;
 }
+
+export interface Watch {
+  /** Whoever has this can turn the alert off. */
+  id: string;
+}

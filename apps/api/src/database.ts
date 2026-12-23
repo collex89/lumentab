@@ -28,7 +28,10 @@ interface LoopRow {
   is_running: boolean;
 }
 
-/** Reads what the indexer saved. The indexer owns the tables; the API never writes to them. */
+/** Enough for a team, and few enough that one loop can't be used to flood somebody's server. */
+const MAX_WATCHES_PER_AGENT = 20;
+
+/** Reads what the indexer saved. The indexer owns the tables; the API only writes watches. */
 export class Database {
   readonly #pool: pg.Pool;
 
@@ -100,6 +103,24 @@ export class Database {
       lastPaidAt: row.last_paid_at.toISOString(),
       isRunning: row.is_running,
     }));
+  }
+
+  /** Adds a watch, or finds the one that exists. Returns its ID, or null if there are too many. */
+  async addWatch(address: string, webhookUrl: string): Promise<string | null> {
+    const { rows } = await this.#pool.query<{ id: string }>(
+      `insert into watches (address, webhook_url)
+       select $1, $2
+       where (select count(*) from watches where address = $1 and webhook_url <> $2) < $3
+       on conflict (address, webhook_url) do update set address = excluded.address
+       returning id`,
+      [address, webhookUrl, MAX_WATCHES_PER_AGENT],
+    );
+    return rows[0]?.id ?? null;
+  }
+
+  async removeWatch(id: string): Promise<boolean> {
+    const { rowCount } = await this.#pool.query('delete from watches where id = $1', [id]);
+    return rowCount === 1;
   }
 
   async #readSpending(address: string): Promise<SpendingGroup[]> {
