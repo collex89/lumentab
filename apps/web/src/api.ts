@@ -1,37 +1,57 @@
-import type { PaymentPage, Statement } from '@lumentab/api/types';
+import type { PaymentPage, Statement, Watch } from '@lumentab/api/types';
 
 const agentUrl = (address: string) => `/api/agents/${encodeURIComponent(address)}`;
 
 export const csvUrl = (address: string) => `${agentUrl(address)}/statement.csv`;
 
 export const fetchStatement = (address: string, signal: AbortSignal) =>
-  getJson<Statement>(`${agentUrl(address)}/statement`, signal);
+  request<Statement>(`${agentUrl(address)}/statement`, { signal });
 
 export const fetchPayments = (address: string, before: string) =>
-  getJson<PaymentPage>(`${agentUrl(address)}/payments?before=${encodeURIComponent(before)}`);
+  request<PaymentPage>(`${agentUrl(address)}/payments?before=${encodeURIComponent(before)}`);
+
+export const addWatch = (address: string, webhookUrl: string) =>
+  request<Watch>(`${agentUrl(address)}/watches`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ webhookUrl }),
+  });
+
+/** Turning off an alert that is already off is fine. */
+export const removeWatch = (id: string) =>
+  request<null>(`/api/watches/${encodeURIComponent(id)}`, { method: 'DELETE' }).catch(
+    (error: unknown) => {
+      if (error instanceof ApiError && error.status === 404) return null;
+      throw error;
+    },
+  );
 
 /** An error whose message is written for the person reading the page. */
 export class ApiError extends Error {
   readonly canRetry: boolean;
+  readonly status: number | null;
 
-  constructor(message: string, canRetry: boolean) {
+  constructor(message: string, canRetry: boolean, status: number | null = null) {
     super(message);
     this.canRetry = canRetry;
+    this.status = status;
   }
 }
 
-async function getJson<Body>(url: string, signal?: AbortSignal): Promise<Body> {
+async function request<Body>(url: string, options: RequestInit = {}): Promise<Body> {
   let response: Response;
   try {
-    response = await fetch(url, { signal });
+    response = await fetch(url, options);
   } catch (error) {
-    if (signal?.aborted) throw error;
+    if (options.signal?.aborted) throw error;
     throw new ApiError('LumenTab could not be reached. Check your connection.', true);
   }
+  if (response.status === 204) return null as Body;
   if (response.ok) return (await response.json()) as Body;
   const body = (await response.json().catch(() => null)) as { error?: string } | null;
   throw new ApiError(
     body?.error ?? 'LumenTab is not responding right now. Try again shortly.',
     response.status >= 500,
+    response.status,
   );
 }

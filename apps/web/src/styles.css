@@ -365,6 +365,46 @@ main {
   color: var(--ink-soft);
 }
 
+/* Alerts */
+
+.alerts > p,
+.alerts > form {
+  max-width: 44rem;
+  margin-top: 0.5rem;
+}
+
+.alerts > p {
+  color: var(--ink-soft);
+}
+
+.alerts form,
+.alerts .watching {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+  margin-top: 1rem;
+}
+
+.alerts label {
+  flex-basis: 100%;
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.alerts input {
+  flex: 1 1 16rem;
+  min-width: 0;
+}
+
+.alerts .watching {
+  color: var(--ink);
+}
+
+.alerts .error {
+  color: var(--alarm);
+}
+
 /* Tags: colour is the protocol, stripes mean we inferred it */
 
 .x402 {

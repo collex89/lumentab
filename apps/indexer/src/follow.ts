@@ -14,6 +14,8 @@ export interface FollowOptions {
   signal: AbortSignal;
   /** Stop once caught up, and fail on the first error instead of trying again. */
   once?: boolean;
+  /** Called each time every ledger so far has been read. */
+  onCaughtUp?: () => void;
   log?: (message: string) => void;
   wait?: (ms: number, signal: AbortSignal) => Promise<void>;
 }
@@ -29,7 +31,14 @@ const abortableSleep = (ms: number, signal: AbortSignal) =>
 export async function follow(
   chain: Pick<Chain, 'ledgerRange' | 'readLedgers' | 'readTransaction' | 'readChannel'>,
   store: Store,
-  { next, signal, once = false, log = console.log, wait = abortableSleep }: FollowOptions,
+  {
+    next,
+    signal,
+    once = false,
+    onCaughtUp,
+    log = console.log,
+    wait = abortableSleep,
+  }: FollowOptions,
 ): Promise<void> {
   let failures = 0;
 
@@ -57,6 +66,7 @@ export async function follow(
       if (failures > 0) log(`Working again after ${failures} failed attempts.`);
       failures = 0;
       if (next <= latest) continue;
+      onCaughtUp?.();
       if (once) return;
     } catch (error) {
       if (once) throw error;

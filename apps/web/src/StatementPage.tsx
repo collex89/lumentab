@@ -1,5 +1,6 @@
 import type { Statement } from '@lumentab/api/types';
 import { useEffect, useState } from 'react';
+import { AlertForm } from './AlertForm';
 import { Amount, decimalsIn } from './Amount';
 import { ApiError, csvUrl, fetchStatement } from './api';
 import { DayChart } from './DayChart';
@@ -193,6 +194,8 @@ function FullStatement({ statement }: { statement: Statement }) {
           </div>
         )}
       </section>
+
+      <AlertForm key={address} address={address} />
 
       <Payments address={address} firstPage={statement} total={total.payments} />
 

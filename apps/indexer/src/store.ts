@@ -1,4 +1,5 @@
 import pg from 'pg';
+import { ALERTS_SCHEMA, sendAlerts, type AlertOptions } from './alerts.js';
 import type { Channel, Payment } from './classify.js';
 import { LOOPS_SCHEMA, updateLoops, type DetectedLoop } from './loops.js';
 
@@ -60,7 +61,7 @@ export class Store {
   }
 
   async migrate(): Promise<void> {
-    await this.#pool.query(SCHEMA + LOOPS_SCHEMA);
+    await this.#pool.query(SCHEMA + LOOPS_SCHEMA + ALERTS_SCHEMA);
   }
 
   /** Checks every agent for loops, for payments saved before the rule existed or changed. */
@@ -71,6 +72,10 @@ export class Store {
     } finally {
       client.release();
     }
+  }
+
+  sendAlerts(options?: AlertOptions): Promise<void> {
+    return sendAlerts(this.#pool, options);
   }
 
   /** The next ledger for the live indexer to read, or null before its first run. */

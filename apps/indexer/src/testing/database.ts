@@ -30,7 +30,8 @@ export async function startTestDatabase() {
     store,
     exec: (sql: string) => database.exec(sql),
     rows: async (sql: string) => (await database.query<Record<string, unknown>>(sql)).rows,
-    clear: () => database.exec('truncate payments, channels, indexer_progress, loops'),
+    clear: () =>
+      database.exec('truncate payments, channels, indexer_progress, loops, watches, alerts'),
     indexDemoPayments: () => indexTransactions(demoTransactions, demoChain, store),
     savePayments: (payments: Payment[]) => store.save(payments, []),
     stop: async () => {
