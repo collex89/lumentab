@@ -19,6 +19,8 @@ export function navigate(path: string, state: object | null = null) {
   window.scrollTo(0, 0);
 }
 
+export const HOW_IT_WORKS = '/how-it-works';
+
 export const agentPath = (address: string) => `/agents/${encodeURIComponent(address)}`;
 
 /**

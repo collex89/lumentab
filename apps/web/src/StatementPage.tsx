@@ -9,6 +9,7 @@ import { Loops } from './Loops';
 import { isReleased } from './navigation';
 import { Payments } from './Payments';
 import { ReleasedNote } from './ReleasedNote';
+import { CatchingUpNote, WakingNote } from './ServerNotes';
 import { ServiceLink } from './ServiceLink';
 import { describeTag, TagLabel } from './tags';
 
@@ -60,7 +61,14 @@ export function StatementPage({ address }: { address: string }) {
     };
   }, [address, isLoaded]);
 
-  if (!loaded) return <StatementSkeleton />;
+  if (!loaded) {
+    return (
+      <>
+        <WakingNote />
+        <StatementSkeleton />
+      </>
+    );
+  }
 
   if ('error' in loaded) {
     const { error } = loaded;
@@ -86,6 +94,7 @@ export function StatementPage({ address }: { address: string }) {
   const { statement } = loaded;
   return (
     <>
+      <CatchingUpNote coverage={statement.coverage} />
       {isReleased() && <ReleasedNote statement={statement} />}
       {statement.total.payments > 0 ? (
         <FullStatement statement={statement} />

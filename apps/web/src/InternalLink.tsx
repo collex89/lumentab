@@ -5,10 +5,13 @@ import { navigate } from './navigation';
 export function InternalLink({
   href,
   className,
+  isCurrent = false,
   children,
 }: {
   href: string;
   className?: string;
+  /** Whether this is the page being shown. */
+  isCurrent?: boolean;
   children: ReactNode;
 }) {
   function follow(event: MouseEvent) {
@@ -17,7 +20,12 @@ export function InternalLink({
     navigate(href);
   }
   return (
-    <a href={href} className={className} onClick={follow}>
+    <a
+      href={href}
+      className={className}
+      aria-current={isCurrent ? 'page' : undefined}
+      onClick={follow}
+    >
       {children}
     </a>
   );

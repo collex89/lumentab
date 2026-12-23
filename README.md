@@ -135,8 +135,9 @@ Days are UTC. Amounts are USDC, sent as strings so no digits are lost. Each paym
 
 ## Host it
 
-[`render.yaml`](render.yaml) runs the API and the indexer as one service on Render. It needs a plan that
-stays awake, because a sleeping indexer catches nothing. [`apps/web/vercel.json`](apps/web/vercel.json)
+[`render.yaml`](render.yaml) runs the API and the indexer as one service on Render. On the free
+plan it sleeps after 15 quiet minutes. It catches up when it wakes, but it can't warn anyone while it's asleep,
+so use a paid plan if you depend on the alerts. [`apps/web/vercel.json`](apps/web/vercel.json)
 serves the web app from Vercel, with `apps/web` as the root directory, and passes `/api` and `/mcp` on
 to Render.
 

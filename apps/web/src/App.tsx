@@ -1,17 +1,21 @@
 import { useEffect } from 'react';
 import { AddressForm } from './AddressForm';
 import { HomePage } from './HomePage';
+import { HowItWorksPage } from './HowItWorks';
 import { InternalLink } from './InternalLink';
-import { addressFromPath, usePath } from './navigation';
+import { addressFromPath, HOW_IT_WORKS, usePath } from './navigation';
 import { StatementPage } from './StatementPage';
 import { shortAddress } from './format';
 
 export function App() {
-  const address = addressFromPath(usePath());
+  const path = usePath();
+  const address = addressFromPath(path);
+  const isGuide = path === HOW_IT_WORKS;
 
   useEffect(() => {
-    document.title = address ? `${shortAddress(address)} · LumenTab` : 'LumenTab';
-  }, [address]);
+    const title = address ? shortAddress(address) : isGuide ? 'How it works' : null;
+    document.title = title ? `${title} · LumenTab` : 'LumenTab';
+  }, [address, isGuide]);
 
   return (
     <>
@@ -21,9 +25,24 @@ export function App() {
           LumenTab
         </InternalLink>
         {address && <AddressForm address={address} />}
-        <span className="network">Stellar testnet</span>
+        <nav>
+          <InternalLink href={HOW_IT_WORKS} isCurrent={isGuide}>
+            How it works
+          </InternalLink>
+        </nav>
+        <span className="network">
+          <span className="wide-only">Stellar </span>testnet
+        </span>
       </header>
-      <main>{address ? <StatementPage key={address} address={address} /> : <HomePage />}</main>
+      <main>
+        {address ? (
+          <StatementPage key={address} address={address} />
+        ) : isGuide ? (
+          <HowItWorksPage />
+        ) : (
+          <HomePage />
+        )}
+      </main>
     </>
   );
 }

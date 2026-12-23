@@ -3,11 +3,14 @@ import { useEffect, useState } from 'react';
 import { AddressForm } from './AddressForm';
 import { ApiError, fetchOverview, releaseAgent } from './api';
 import { formatMinute, plural, roughUsdc, shortAddress, usdc } from './format';
+import { CatchingUpNote, WakingNote } from './ServerNotes';
 import { InternalLink } from './InternalLink';
 import { agentPath, openReleased } from './navigation';
 import { describeTag, TagLabel } from './tags';
 
 const REFRESH_MS = 10_000;
+/** Until the server first answers, because it may be about to wake. */
+const RETRY_MS = 2_000;
 
 export function HomePage() {
   const overview = useOverview();
@@ -19,6 +22,7 @@ export function HomePage() {
           LumenTab watches what AI agents pay for on Stellar and warns you when one keeps paying for
           the same thing. It works on any address, with nothing to install.
         </p>
+        {overview ? <CatchingUpNote coverage={overview.coverage} /> : <WakingNote />}
         {overview?.canRelease && <ReleaseButton />}
         <AddressForm />
       </section>
@@ -32,12 +36,19 @@ function useOverview(): Overview | null {
   useEffect(() => {
     const request = new AbortController();
     let timer: number;
+    let delay = RETRY_MS;
     const load = async () => {
       if (!document.hidden) {
         // The page is useful without this, so a failure only means trying again.
-        await fetchOverview(request.signal).then(setOverview, () => undefined);
+        await fetchOverview(request.signal).then(
+          (next) => {
+            setOverview(next);
+            delay = REFRESH_MS;
+          },
+          () => undefined,
+        );
       }
-      if (!request.signal.aborted) timer = window.setTimeout(load, REFRESH_MS);
+      if (!request.signal.aborted) timer = window.setTimeout(load, delay);
     };
     void load();
     return () => {
