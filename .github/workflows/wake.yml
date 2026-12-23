@@ -1,0 +1,14 @@
+# The free server sleeps when nobody visits. Waking it now and then keeps the backlog it has to
+# read short, so the next visitor doesn't wait. Not needed on a plan that stays awake.
+name: Wake the server
+on:
+  schedule:
+    - cron: '17 */3 * * *'
+  workflow_dispatch:
+permissions: {}
+jobs:
+  wake:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - run: curl --fail --silent --show-error --max-time 120 --retry 2 --retry-all-errors https://lumentab-api.onrender.com/health
