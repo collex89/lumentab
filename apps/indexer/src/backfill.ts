@@ -16,7 +16,7 @@ const chain = new Chain(requireEnv('STELLAR_RPC_URL'), requireEnv('USDC_CONTRACT
 const store = new Store(requireEnv('DATABASE_URL'));
 
 const start = await chain.startLedger(LOOKBACK_LEDGERS);
-const end = await chain.latestLedger();
+const { latest: end } = await chain.ledgerRange();
 const totals: Record<string, number> = {};
 let done = 0;
 

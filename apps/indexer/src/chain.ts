@@ -88,14 +88,16 @@ export class Chain {
     this.#filters = eventFilters(usdcContract);
   }
 
-  async latestLedger(): Promise<number> {
-    return (await withRetry(() => this.#server.getHealth())).latestLedger;
+  /** The ledgers RPC can answer for. It drops the oldest as new ones close, so that end has a margin. */
+  async ledgerRange(): Promise<{ oldest: number; latest: number }> {
+    const { latestLedger, oldestLedger } = await withRetry(() => this.#server.getHealth());
+    return { oldest: oldestLedger + 1, latest: latestLedger };
   }
 
   /** The ledger to start from: `lookback` ledgers ago, or the oldest one RPC still has. */
   async startLedger(lookback: number): Promise<number> {
-    const { latestLedger, oldestLedger } = await withRetry(() => this.#server.getHealth());
-    return Math.max(latestLedger - lookback, oldestLedger + 1);
+    const { oldest, latest } = await this.ledgerRange();
+    return Math.max(latest - lookback, oldest);
   }
 
   async readLedgers(first: number, last: number): Promise<Transactions> {

@@ -46,8 +46,16 @@ export class Store {
   readonly #pool: pg.Pool;
 
   constructor(connectionString: string) {
-    this.#pool = new pg.Pool({ connectionString, max: 6 });
+    this.#pool = new pg.Pool({
+      connectionString,
+      max: 6,
+      // A connection can die silently, such as when the computer sleeps. Don't wait on it forever.
+      connectionTimeoutMillis: 15_000,
+      query_timeout: 60_000,
+    });
     // Neon closes idle connections; the pool replaces them, so don't let that end the process.
+    // The pool only listens while a connection is idle. In use, the failed query reports the error.
+    this.#pool.on('connect', (client) => client.on('error', () => undefined));
     this.#pool.on('error', (error) => console.warn(`Idle database connection: ${error.message}`));
   }
 
@@ -97,6 +105,7 @@ export class Store {
       ({ type, paidAt }) => type !== 'plain' || new Date(paidAt) >= plainCutoff,
     );
     const client = await this.#pool.connect();
+    let isBroken = false;
     try {
       await client.query('begin');
       await client.query(
@@ -135,10 +144,12 @@ export class Store {
       await client.query('commit');
       return loops;
     } catch (error) {
-      await client.query('rollback').catch(() => undefined);
+      await client.query('rollback').catch(() => {
+        isBroken = true;
+      });
       throw error;
     } finally {
-      client.release();
+      client.release(isBroken);
     }
   }
 
