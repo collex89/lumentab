@@ -5,8 +5,9 @@
   "type": "module",
   "scripts": {
     "dev": "node --watch --import tsx --env-file-if-exists=../../.env src/index.ts",
-    "start": "node --import tsx src/index.ts",
-    "typecheck": "tsc"
+    "start": "node dist/server.js",
+    "typecheck": "tsc",
+    "build": "esbuild src/index.ts --bundle --platform=node --target=node22 --format=esm --external:pg-native --outfile=dist/server.js \"--banner:js=import { createRequire } from 'node:module'; const require = createRequire(import.meta.url);\""
   },
   "dependencies": {
     "@modelcontextprotocol/node": "^2.1.3",
@@ -21,7 +22,7 @@
     "@x402/fastify": "2.35.0",
     "@x402/fetch": "2.35.0",
     "@x402/stellar": "2.35.0",
-    "tsx": "^4.23.16"
+    "esbuild": "^0.28.2"
   },
   "exports": {
     "./types": "./src/types.ts",
@@ -29,6 +30,7 @@
   },
   "devDependencies": {
     "@modelcontextprotocol/client": "2.6.0",
-    "@types/pg": "^8.23.1"
+    "@types/pg": "^8.23.1",
+    "tsx": "^4.23.16"
   }
 }

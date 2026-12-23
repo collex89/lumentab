@@ -216,7 +216,8 @@ test('an agent can check its own spending over MCP', async () => {
       client.callTool({ name, arguments: { address } });
     expect((await call('check_spending')).structuredContent).toMatchObject({ isLooping: false });
 
-    await saveMany(10, (index) => new Date(Date.now() - (10 - index) * 6_000));
+    const now = Date.now();
+    await saveMany(10, (index) => new Date(now - (10 - index) * 6_000));
     const check = await call('check_spending');
     expect(check.structuredContent).toMatchObject({
       isLooping: true,
@@ -235,7 +236,8 @@ test('an agent can check its own spending over MCP', async () => {
 });
 
 test('the overview shows loops running now, and keeps our own demos out of the numbers', async () => {
-  await saveMany(10, (index) => new Date(Date.now() - (10 - index) * 6_000));
+  const now = Date.now();
+  await saveMany(10, (index) => new Date(now - (10 - index) * 6_000));
   const read = async (demoService?: string) => database.readOverview(demoService);
   expect(await read()).toMatchObject({
     running: [{ agent: AGENT, service: SELLER, payments: 10, isDemo: false }],
