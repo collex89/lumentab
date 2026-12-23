@@ -22,12 +22,11 @@ export function WakingNote() {
 /** Says so when the newest payments are still missing, such as just after the server wakes. */
 export function CatchingUpNote({ coverage }: { coverage: Statement['coverage'] }) {
   // The page refreshes every few seconds, so reading the clock while rendering is accurate enough.
-
   if (!coverage || Date.now() - Date.parse(coverage.to) < BEHIND_MS) return null;
   return (
     <p className="server-note" role="status">
-      LumenTab is catching up on payments it missed while asleep. It has read up to{' '}
-      {formatMinute(coverage.to)} UTC, and new loops show once it’s done.
+      LumenTab is still reading recent payments. It has got to {formatMinute(coverage.to)} UTC, and
+      new loops show once it’s done.
     </p>
   );
 }

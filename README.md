@@ -115,7 +115,7 @@ agent didn't use.
 - **Payments inside a session are off-chain.** We see the total when the seller withdraws, not each
   payment.
 
-## Run it yourself
+## How to run
 
 You need Node 22.12 or newer, [pnpm](https://pnpm.io) and a Postgres database. A free
 [Neon](https://neon.com) one works, or with Docker:
@@ -137,8 +137,11 @@ pnpm dev
 For the Docker database, `DATABASE_URL` is `postgres://postgres:lumentab@localhost:5432/postgres`.
 
 That starts the indexer, the API on port 3001 and the web app at <http://localhost:5173>. The first
-run reads about the last day of payments, which takes a few minutes, and the home page fills up as it
-goes. After that it resumes where it stopped. No keys are needed for any of this.
+run reads about the last day of payments, which takes 5 to 10 minutes, and the home page fills up as it
+goes. New loops show once it has caught up. After that it resumes where it stopped. No keys are needed for any of this.
+
+Your copy reads the same public network as the live site. Once it has caught up, release an agent with
+the `curl` command above and open its address on your own copy, and it will catch the agent too.
 
 ```sh
 pnpm --filter @lumentab/indexer backfill   # load the last 7 days, all that RPC keeps
@@ -188,6 +191,19 @@ wakes, but it can't warn anyone while it's asleep, so use a paid plan if you dep
 
 Days are UTC. Amounts are USDC, sent as strings so no digits are lost. Each payment is `confirmed` or
 `likely`, following the table above.
+
+## What's unfinished
+
+Nothing is mocked: every payment on the site is a real testnet transaction, including the demo agents',
+which are labelled as ours. These are the gaps:
+
+- It covers testnet only.
+- The live site is on free hosting, so while it sleeps it sends no alerts.
+- Discord and Slack messages are covered by tests but haven't been tried in a real channel yet. Plain
+  webhooks have been tried from start to finish.
+- Alerts have no accounts. Anyone can set one on any address, and it can only be turned off from the
+  browser that set it.
+- Tags marked `likely` are inferred. [What the tags can't tell you](#what-the-tags-cant-tell-you) says how.
 
 ## On testnet
 
