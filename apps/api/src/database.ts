@@ -1,3 +1,4 @@
+import { IS_RUNNING, IS_SPENDING } from '@lumentab/indexer/rules';
 import pg from 'pg';
 import { summarize, toTag, type PaymentType, type SpendingGroup } from './statement.js';
 import type {
@@ -10,11 +11,8 @@ import type {
 } from './types.js';
 import { toUsdc } from './usdc.js';
 
-/** What counts as spending. In a session, only the seller's withdrawal does. */
-const IS_SPENDING = `type <> 'plain' and (session_event is null or session_event = 'withdraw')`;
 const SPENT_BY_AGENT = `payer = $1 and ${IS_SPENDING}`;
-
-const IS_RUNNING = `(last_paid_at > now() - interval '2 minutes')`;
+const PAYMENT_COLUMNS = 'event_id, type, paid_at, amount::text, to_address, channel, tx_hash';
 const LOOP_COLUMNS = `payer, service, amount::text, payments, spent::text, daily_cost::text,
   started_at, last_paid_at, ${IS_RUNNING} as is_running`;
 /** How many loops the home page lists at most, of each kind. */
@@ -74,7 +72,7 @@ export class Database {
   async readPayments(address: string, pageSize: number, before?: string): Promise<PaymentPage> {
     // Event IDs are fixed-width and in chain order, so they sort payments made in the same second.
     const { rows } = await this.#pool.query<PaymentRow>(
-      `select event_id, type, paid_at, amount::text, to_address, channel, tx_hash
+      `select ${PAYMENT_COLUMNS}
        from payments
        where ${SPENT_BY_AGENT}
          and ($2::text is null or (paid_at, event_id) <
@@ -89,7 +87,7 @@ export class Database {
 
   async readAllPayments(address: string): Promise<StatementPayment[]> {
     const { rows } = await this.#pool.query<PaymentRow>(
-      `select event_id, type, paid_at, amount::text, to_address, channel, tx_hash
+      `select ${PAYMENT_COLUMNS}
        from payments
        where ${SPENT_BY_AGENT}
        order by paid_at desc, event_id desc`,

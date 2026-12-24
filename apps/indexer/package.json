@@ -23,6 +23,7 @@
   },
   "exports": {
     ".": "./src/run.ts",
+    "./rules": "./src/rules.ts",
     "./testing": "./src/testing/database.ts"
   }
 }

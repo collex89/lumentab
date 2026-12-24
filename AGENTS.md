@@ -13,7 +13,7 @@ an agent looks stuck paying in a loop. Read [`README.md`](README.md) first for w
 | `demo`         | Scripts that make real testnet payments, and the hashes of those the tests rely on |
 
 - Tagging rules: `apps/indexer/src/classify.ts`
-- Loop rule: `apps/indexer/src/loops.ts`
+- Loop rule: `apps/indexer/src/rules.ts`, applied in `loops.ts`
 - Tables: `SCHEMA` in `store.ts`, `loops.ts` and `alerts.ts`, created when the indexer starts
 
 ## Before you finish

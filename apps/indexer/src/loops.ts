@@ -1,11 +1,5 @@
 import type { ClientBase } from 'pg';
-
-/**
- * An agent is looping when it makes this many payments of the same amount to the same service
- * within the window. In the week to 22 December 2026, 17 of 1,712 testnet agents did.
- */
-export const LOOP_PAYMENTS = 10;
-export const LOOP_WINDOW_MINUTES = 10;
+import { IS_SPENDING, LOOP_PAYMENTS, LOOP_WINDOW_MINUTES } from './rules.js';
 
 export const LOOPS_SCHEMA = `
   create table if not exists loops (
@@ -30,21 +24,24 @@ export const LOOPS_SCHEMA = `
  * the window.
  */
 const UPDATE_LOOPS = `
+  -- Each payment beside the one before it, and the one that would start a burst ending here.
   with spending as (
     select payer, to_address as service, amount, paid_at,
       row_number() over same as position,
       lag(paid_at) over same as previous,
       lag(paid_at, ${LOOP_PAYMENTS - 1}) over same as burst_start
     from payments
-    where type <> 'plain' and (session_event is null or session_event = 'withdraw')
+    where ${IS_SPENDING}
       and ($1::text[] is null or payer = any($1))
     window same as (partition by payer, to_address, amount order by paid_at, event_id)
   ),
+  -- Split wherever the agent paused for longer than the window.
   runs as (
     select *, count(*) filter (where paid_at - previous > $2::interval)
       over (partition by payer, service, amount order by position) as run
     from spending
   ),
+  -- A run is a loop if it has a burst, and the loop starts with the first one.
   starts as (
     select payer, service, amount, run, min(burst_start) as started_at
     from runs
@@ -64,6 +61,7 @@ const UPDATE_LOOPS = `
     where paid_at >= started_at
     group by payer, service, amount, started_at
   ),
+  -- Late payments can join two loops into one, which leaves the second one behind.
   gone as (
     delete from loops
     where ($1::text[] is null or payer = any($1))

@@ -55,7 +55,7 @@ LumenTab flags an agent that pays **the same amount to the same service 10 times
 Its statement shows when that started, what it has spent, and what 24 hours would cost at the speed of
 its last 10 payments. After 2 minutes without a payment the warning becomes a record of the loop. If
 the agent starts again within 10 minutes, it counts as the same loop. The rule is in
-[`apps/indexer/src/loops.ts`](apps/indexer/src/loops.ts).
+[`apps/indexer/src/rules.ts`](apps/indexer/src/rules.ts).
 
 **It can be wrong.** An agent that polls a paid API on purpose looks the same as a stuck one. A loop
 slower than about one payment a minute isn't flagged, and neither is one whose price changes each

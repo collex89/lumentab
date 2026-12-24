@@ -1,5 +1,5 @@
 import type { Pool } from 'pg';
-import { LOOP_WINDOW_MINUTES } from './loops.js';
+import { IS_RUNNING, LOOP_WINDOW_MINUTES } from './rules.js';
 import { postWebhook } from './webhook.js';
 
 export const ALERTS_SCHEMA = `
@@ -34,7 +34,7 @@ const QUEUE_ALERTS = `
   insert into alerts (watch_id, service, amount, started_at, kind)
   select w.id, l.service, l.amount, l.started_at, 'started'
   from loops l join watches w on w.address = l.payer
-  where l.last_paid_at > now() - interval '2 minutes'
+  where ${IS_RUNNING}
   union all
   select w.id, l.service, l.amount, l.started_at, 'stopped'
   from loops l join watches w on w.address = l.payer
