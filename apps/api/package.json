@@ -7,7 +7,8 @@
     "dev": "node --watch --import tsx --env-file-if-exists=../../.env src/index.ts",
     "start": "node dist/server.js",
     "typecheck": "tsc",
-    "build": "esbuild src/index.ts --bundle --platform=node --target=node22 --format=esm --external:pg-native --outfile=dist/server.js \"--banner:js=import { createRequire } from 'node:module'; const require = createRequire(import.meta.url);\""
+    "build": "esbuild src/index.ts --bundle --platform=node --target=node22 --format=esm --external:pg-native --external:zod --outfile=dist/server.js \"--banner:js=import { createRequire } from 'node:module'; const require = createRequire(import.meta.url);\"",
+    "check-build": "node scripts/check-build.js"
   },
   "dependencies": {
     "@fastify/rate-limit": "^11.0.0",

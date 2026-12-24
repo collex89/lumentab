@@ -20,6 +20,7 @@ an agent looks stuck paying in a loop. Read [`README.md`](README.md) first for w
 
 ```sh
 pnpm lint && pnpm format:check && pnpm typecheck && pnpm test && pnpm build
+pnpm --filter @lumentab/api check-build   # the built server starts
 ```
 
 The tests need no database, network or keys.
