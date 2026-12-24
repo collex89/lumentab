@@ -1,12 +1,13 @@
-import type { AgentLoop, Overview } from '@lumentab/api/types';
+import type { Overview } from '@lumentab/api/types';
 import { useEffect, useState } from 'react';
 import { AddressForm } from './AddressForm';
 import { ApiError, fetchOverview, releaseAgent } from './api';
-import { formatMinute, plural, roughUsdc, shortAddress, usdc } from './format';
+import { formatMinute, plural, roughUsdc } from './format';
+import { LoopTable } from './LoopTable';
+import { openReleased } from './navigation';
+import { poll } from './poll';
+import { ProtocolTotals } from './ProtocolTotals';
 import { CatchingUpNote, WakingNote } from './ServerNotes';
-import { InternalLink } from './InternalLink';
-import { agentPath, openReleased } from './navigation';
-import { describeTag, TagLabel } from './tags';
 
 const REFRESH_MS = 10_000;
 /** Until the server first answers, because it may be about to wake. */
@@ -34,27 +35,16 @@ export function HomePage() {
 function useOverview(): Overview | null {
   const [overview, setOverview] = useState<Overview | null>(null);
   useEffect(() => {
-    const request = new AbortController();
-    let timer: number;
     let delay = RETRY_MS;
-    const load = async () => {
-      if (!document.hidden) {
+    return poll(async (signal) => {
+      try {
+        setOverview(await fetchOverview(signal));
+        delay = REFRESH_MS;
+      } catch {
         // The page is useful without this, so a failure only means trying again.
-        await fetchOverview(request.signal).then(
-          (next) => {
-            setOverview(next);
-            delay = REFRESH_MS;
-          },
-          () => undefined,
-        );
       }
-      if (!request.signal.aborted) timer = window.setTimeout(load, delay);
-    };
-    void load();
-    return () => {
-      request.abort();
-      window.clearTimeout(timer);
-    };
+      return delay;
+    });
   }, []);
   return overview;
 }
@@ -121,17 +111,10 @@ function Activity({ overview }: { overview: Overview }) {
 
       <section className="home-protocols" aria-labelledby="protocols">
         <h2 id="protocols">What agents have paid, USDC</h2>
-        <ul className="protocols">
-          {byTag.map((tag) => (
-            <li key={`${tag.certainty} ${tag.protocol}`}>
-              <TagLabel tag={tag} />
-              <span className="amount">{roughUsdc(tag.amount)}</span>
-              <p>
-                {plural(tag.payments, 'payment')}. {describeTag(tag)?.reason}
-              </p>
-            </li>
-          ))}
-        </ul>
+        <ProtocolTotals
+          byTag={byTag}
+          showAmount={(amount) => <span className="amount">{roughUsdc(amount)}</span>}
+        />
       </section>
 
       {coverage && (
@@ -141,51 +124,5 @@ function Activity({ overview }: { overview: Overview }) {
         </footer>
       )}
     </div>
-  );
-}
-
-function LoopTable({ loops }: { loops: AgentLoop[] }) {
-  return (
-    <table role="table">
-      <thead role="rowgroup">
-        <tr role="row">
-          <th role="columnheader">Agent</th>
-          <th role="columnheader">Payments</th>
-          <th role="columnheader">Started (UTC)</th>
-          <th role="columnheader" className="number">
-            Spent, USDC
-          </th>
-          <th role="columnheader" className="number">
-            24 hours at that speed
-          </th>
-        </tr>
-      </thead>
-      <tbody role="rowgroup">
-        {loops.map((loop) => (
-          <tr key={`${loop.agent} ${loop.service} ${loop.amount} ${loop.startedAt}`} role="row">
-            <td role="cell" className="cell-service">
-              <InternalLink href={agentPath(loop.agent)} className="address">
-                {shortAddress(loop.agent)}
-              </InternalLink>
-              {loop.isDemo && <span className="demo-mark">Our demo</span>}
-            </td>
-            <td role="cell" className="cell-tag">
-              {loop.payments} × {usdc(loop.amount)}
-            </td>
-            <td role="cell" className="cell-time">
-              {formatMinute(loop.startedAt)}
-            </td>
-            <td role="cell" className="cell-count number">
-              {usdc(loop.spent)}
-              <span className="narrow-only"> USDC spent</span>
-            </td>
-            <td role="cell" className="cell-amount number">
-              {roughUsdc(loop.dailyCost)}
-              <span className="narrow-only"> USDC a day</span>
-            </td>
-          </tr>
-        ))}
-      </tbody>
-    </table>
   );
 }

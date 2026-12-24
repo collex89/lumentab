@@ -8,13 +8,16 @@ import { addUsdc, formatMinute, plural, usdc } from './format';
 import { Loops } from './Loops';
 import { isReleased } from './navigation';
 import { Payments } from './Payments';
+import { poll } from './poll';
+import { ProtocolTotals } from './ProtocolTotals';
 import { ReleasedNote } from './ReleasedNote';
 import { CatchingUpNote, WakingNote } from './ServerNotes';
-import { ServiceLink } from './ServiceLink';
-import { describeTag, TagLabel } from './tags';
+import { ServiceTable } from './ServiceTable';
 
 /** Ledgers close about every 5 seconds, so nothing new appears faster than that. */
 const REFRESH_MS = 5_000;
+
+const UNKNOWN_ERROR = new ApiError('The statement could not be read. Try again shortly.', true);
 
 type Loaded = { statement: Statement } | { error: ApiError };
 
@@ -23,43 +26,23 @@ export function StatementPage({ address }: { address: string }) {
   const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
-    const request = new AbortController();
-    fetchStatement(address, request.signal).then(
-      (statement) => setLoaded({ statement }),
-      (error: unknown) => {
-        if (request.signal.aborted) return;
-        setLoaded({
-          error:
-            error instanceof ApiError
-              ? error
-              : new ApiError('The statement could not be read. Try again shortly.', true),
-        });
-      },
-    );
-    return () => request.abort();
-  }, [address, attempt]);
-
-  const isLoaded = loaded !== null && 'statement' in loaded;
-  useEffect(() => {
-    if (!isLoaded) return;
-    const request = new AbortController();
-    let timer: number;
-    const refresh = async () => {
-      if (!document.hidden) {
+    let hasStatement = false;
+    return poll(async (signal) => {
+      try {
+        const statement = await fetchStatement(address, signal);
+        hasStatement = true;
+        setLoaded({ statement });
+      } catch (error) {
+        if (signal.aborted) return null;
         // Keep showing the last statement if a refresh fails; the next one may work.
-        await fetchStatement(address, request.signal).then(
-          (statement) => setLoaded({ statement }),
-          () => undefined,
-        );
+        if (!hasStatement) {
+          setLoaded({ error: error instanceof ApiError ? error : UNKNOWN_ERROR });
+          return null;
+        }
       }
-      if (!request.signal.aborted) timer = window.setTimeout(refresh, REFRESH_MS);
-    };
-    timer = window.setTimeout(refresh, REFRESH_MS);
-    return () => {
-      request.abort();
-      window.clearTimeout(timer);
-    };
-  }, [address, isLoaded]);
+      return REFRESH_MS;
+    });
+  }, [address, attempt]);
 
   if (!loaded) {
     return (
@@ -105,14 +88,10 @@ export function StatementPage({ address }: { address: string }) {
   );
 }
 
-const SERVICES_SHOWN = 8;
-
 function FullStatement({ statement }: { statement: Statement }) {
-  const [allServices, setAllServices] = useState(false);
   const { address, total, byDay, byService, byTag, coverage } = statement;
   const likely = byTag.filter(({ certainty }) => certainty === 'likely');
   const tagDecimals = decimalsIn(byTag.map(({ amount }) => amount));
-  const serviceDecimals = decimalsIn(byService.map(({ amount }) => amount));
 
   return (
     <article className="sheet">
@@ -145,71 +124,14 @@ function FullStatement({ statement }: { statement: Statement }) {
 
         <section aria-labelledby="by-protocol">
           <h2 id="by-protocol">By protocol</h2>
-          <ul className="protocols">
-            {byTag.map((tag) => (
-              <li key={`${tag.certainty} ${tag.protocol}`}>
-                <TagLabel tag={tag} />
-                <Amount value={tag.amount} decimals={tagDecimals} />
-                <p>
-                  {plural(tag.payments, 'payment')}. {describeTag(tag)?.reason}
-                </p>
-              </li>
-            ))}
-          </ul>
+          <ProtocolTotals
+            byTag={byTag}
+            showAmount={(amount) => <Amount value={amount} decimals={tagDecimals} />}
+          />
         </section>
       </div>
 
-      <section aria-labelledby="by-service">
-        <h2 id="by-service">By service</h2>
-        <table role="table" className="services">
-          <thead role="rowgroup">
-            <tr role="row">
-              <th role="columnheader">Service address</th>
-              <th role="columnheader">Protocol</th>
-              <th role="columnheader">Last paid (UTC)</th>
-              <th role="columnheader" className="number">
-                Payments
-              </th>
-              <th role="columnheader" className="number">
-                USDC
-              </th>
-            </tr>
-          </thead>
-          <tbody role="rowgroup">
-            {(allServices ? byService : byService.slice(0, SERVICES_SHOWN)).map((service) => (
-              <tr key={service.address} role="row">
-                <td role="cell" className="cell-service">
-                  <ServiceLink address={service.address} />
-                </td>
-                <td role="cell" className="cell-tag">
-                  {service.tags.map((tag) => (
-                    <TagLabel key={`${tag.certainty} ${tag.protocol}`} tag={tag} />
-                  ))}
-                </td>
-                <td role="cell" className="cell-time">
-                  {formatMinute(service.lastPaidAt)}
-                </td>
-                <td role="cell" className="cell-count number">
-                  {service.payments.toLocaleString('en')}
-                  <span className="narrow-only">
-                    {service.payments === 1 ? ' payment' : ' payments'}
-                  </span>
-                </td>
-                <td role="cell" className="cell-amount number">
-                  <Amount value={service.amount} decimals={serviceDecimals} />
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-        {!allServices && byService.length > SERVICES_SHOWN && (
-          <div className="more">
-            <button type="button" onClick={() => setAllServices(true)}>
-              Show all {byService.length} services
-            </button>
-          </div>
-        )}
-      </section>
+      <ServiceTable services={byService} />
 
       <AlertForm key={address} address={address} />
 
