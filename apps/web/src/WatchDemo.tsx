@@ -1,6 +1,6 @@
 import { useRef } from 'react';
 
-/** A recording of the live site, so it plays even while the server is asleep. */
+/** A video, so there's something to see even while the server is asleep. */
 export function WatchDemo() {
   const dialog = useRef<HTMLDialogElement>(null);
   const video = useRef<HTMLVideoElement>(null);
@@ -36,7 +36,7 @@ export function WatchDemo() {
       >
         <div>
           <header>
-            <h2 id="demo-title">LumenTab catching a runaway agent</h2>
+            <h2 id="demo-title">LumenTab in 79 seconds</h2>
             <button type="button" className="quiet" onClick={() => dialog.current?.close()}>
               Close
             </button>
@@ -44,16 +44,18 @@ export function WatchDemo() {
           <video
             ref={video}
             src="/demo.mp4"
-            width="1280"
-            height="720"
+            width="1920"
+            height="1080"
             preload="none"
             controls
             playsInline
             aria-describedby="demo-about"
-          />
+          >
+            <track kind="captions" src="/demo.vtt" srcLang="en" label="English" />
+          </video>
           <p id="demo-about">
-            Recorded on the live site with real testnet payments. There’s no sound; captions explain
-            each step, and the wait is sped up.
+            Has sound. The agent caught in it was released on the live site and paid real testnet
+            USDC. You can also <a href="/live-catch.mp4">watch the plain screen recording</a>.
           </p>
         </div>
       </dialog>

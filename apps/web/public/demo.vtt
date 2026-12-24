@@ -1,0 +1,46 @@
+WEBVTT
+
+00:00.350 --> 00:04.900
+AI agents can now pay for things themselves.
+
+00:05.000 --> 00:11.300
+But sometimes, one gets stuck. It asks, it pays, and it asks again.
+
+00:11.400 --> 00:14.850
+Each payment looks fine. Just one cent.
+
+00:14.950 --> 00:20.200
+But leave it running for a day, and that’s 259 USDC.
+
+00:20.300 --> 00:24.100
+So I built LumenTab.
+
+00:24.200 --> 00:31.200
+It reads every USDC payment on Stellar testnet, and spots the agent that keeps repeating itself.
+
+00:31.400 --> 00:35.200
+Let’s break one on purpose.
+
+00:35.300 --> 00:42.300
+It pays. And pays again. And LumenTab is watching.
+
+00:43.150 --> 00:50.000
+Caught. 47 seconds after we set it loose. And it shows what a full day would cost.
+
+00:50.100 --> 00:54.100
+Every payment is a real testnet transaction.
+
+00:54.200 --> 01:01.100
+The rule is simple. Same amount, same service, 10 times in 10 minutes.
+
+01:01.200 --> 01:05.000
+Then it tells you, through any webhook.
+
+01:05.100 --> 01:09.100
+Or it tells the agent, so it can stop itself.
+
+01:09.200 --> 01:13.500
+Any address. No setup. No sign-up.
+
+01:13.600 --> 01:18.500
+LumenTab. Catch AI agents stuck paying in a loop.
