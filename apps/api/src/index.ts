@@ -1,6 +1,7 @@
 import { buildApp, type AppOptions } from './app.js';
 import { Database } from './database.js';
-import { RunawayAgents, TestnetWallet } from './demo/runaway.js';
+import { RunawayAgents } from './demo/runaway.js';
+import { TestnetWallet } from './demo/testnet-wallet.js';
 
 const { env } = process;
 if (!env.DATABASE_URL) {

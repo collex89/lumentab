@@ -15,10 +15,12 @@ export interface Total {
   payments: number;
 }
 
+export type TagTotal = Tag & Total;
+
 export interface DayTotal extends Total {
   /** A UTC date, YYYY-MM-DD. */
   day: string;
-  tags: (Tag & Total)[];
+  tags: TagTotal[];
 }
 
 export interface ServiceTotal extends Total {
@@ -57,7 +59,7 @@ export interface Overview {
   /** Agents that have paid, and how many of them have looped, without our own demos. */
   agents: number;
   loopingAgents: number;
-  byTag: (Tag & Total)[];
+  byTag: TagTotal[];
   coverage: Statement['coverage'];
   /** Whether visitors can release a demo agent. */
   canRelease: boolean;
@@ -96,7 +98,7 @@ export interface Statement extends PaymentPage {
   /** Largest amount first. */
   byService: ServiceTotal[];
   /** Largest amount first. */
-  byTag: (Tag & Total)[];
+  byTag: TagTotal[];
   /** The period LumenTab has indexed, for every agent. Null while the database is empty. */
   coverage: { from: string; to: string } | null;
 }
