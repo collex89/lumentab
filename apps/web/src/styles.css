@@ -256,20 +256,38 @@ main {
   padding-block: 0.5rem;
 }
 
-.release button {
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+.release-agent,
+.watch {
   min-height: 3.25rem;
   padding-inline: 1.5rem;
   font-size: 1.0625rem;
+}
+
+.watch {
+  gap: 0.625rem;
+}
+
+.watch svg {
+  fill: currentColor;
+}
+
+.release-agent {
   color: light-dark(#ffffff, #2a0f0d);
   background: var(--alarm);
   border-color: var(--alarm);
 }
 
-.release button:hover {
+.release-agent:hover {
   background: color-mix(in srgb, var(--alarm) 88%, var(--ink));
 }
 
-.release button:disabled {
+.release-agent:disabled {
   opacity: 0.75;
 }
 
@@ -326,6 +344,49 @@ main {
 .released [role='status'] {
   font-weight: 600;
   color: var(--ink);
+}
+
+/* The recorded demo */
+
+.demo {
+  width: min(64rem, 100vw - 1.5rem, (100dvh - 11rem) * 16 / 9);
+  min-width: min(20rem, 100vw - 1.5rem);
+  max-width: none;
+  padding: 0;
+  color: inherit;
+  background: var(--sheet);
+  border: 1px solid var(--rule);
+  border-radius: 0.75rem;
+}
+
+.demo::backdrop {
+  background: rgb(8 12 10 / 0.72);
+}
+
+.demo header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.75rem 1rem;
+}
+
+.demo header button {
+  min-height: 2.75rem;
+}
+
+.demo video {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 16 / 9;
+  background: var(--page);
+}
+
+.demo p {
+  max-width: none;
+  padding: 0.75rem 1rem 1rem;
+  font-size: 0.875rem;
 }
 
 /* A stopped server, and one catching up */

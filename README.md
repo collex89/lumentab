@@ -10,6 +10,9 @@ warns when one keeps paying for the same thing. It works on any address, with no
 
 ## See it catch one
 
+[Watch the 45-second demo](https://lumentab.vercel.app/demo.mp4), recorded on the live site, or try it
+yourself.
+
 Press **Release a runaway agent** on the [home page](https://lumentab.vercel.app), or run this:
 
 ```sh

@@ -8,6 +8,7 @@ import { openReleased } from './navigation';
 import { poll } from './poll';
 import { ProtocolTotals } from './ProtocolTotals';
 import { CatchingUpNote, WakingNote } from './ServerNotes';
+import { WatchDemo } from './WatchDemo';
 
 const REFRESH_MS = 10_000;
 /** Until the server first answers, because it may be about to wake. */
@@ -24,7 +25,7 @@ export function HomePage() {
           the same thing. It works on any address, with nothing to install.
         </p>
         {overview ? <CatchingUpNote coverage={overview.coverage} /> : <WakingNote />}
-        {overview?.canRelease && <ReleaseButton />}
+        <Demos canRelease={overview?.canRelease ?? false} />
         <AddressForm />
       </section>
       {overview && <Activity overview={overview} />}
@@ -49,7 +50,8 @@ function useOverview(): Overview | null {
   return overview;
 }
 
-function ReleaseButton() {
+/** The recorded demo is always there. The live one needs the server awake. */
+function Demos({ canRelease }: { canRelease: boolean }) {
   const [isBusy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -67,12 +69,19 @@ function ReleaseButton() {
 
   return (
     <div className="release">
-      <button type="button" disabled={isBusy} onClick={release}>
-        {isBusy ? 'Creating its wallet…' : 'Release a runaway agent'}
-      </button>
-      <p>
-        See it work: we’ll set a broken agent loose on testnet, and you can watch it get caught.
-      </p>
+      <div className="actions">
+        {canRelease && (
+          <button type="button" className="release-agent" disabled={isBusy} onClick={release}>
+            {isBusy ? 'Creating its wallet…' : 'Release a runaway agent'}
+          </button>
+        )}
+        <WatchDemo />
+      </div>
+      {canRelease && (
+        <p>
+          See it work: we’ll set a broken agent loose on testnet, and you can watch it get caught.
+        </p>
+      )}
       {error && (
         <p className="error" role="alert">
           {error}
