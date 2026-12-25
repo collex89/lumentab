@@ -4,6 +4,9 @@
 works out which ones AI agents made over [x402](https://www.x402.org) and [MPP](https://mpp.dev), and
 warns when one keeps paying for the same thing. It works on any address, with nothing to install.
 
+Stellar's public trackers don't cover x402 and MPP payments yet. LumenTab does, and goes one step
+further: it tells you when an agent is stuck.
+
 **Live: [lumentab.vercel.app](https://lumentab.vercel.app)**
 
 ![A LumenTab statement warning that an agent looks stuck in a loop and that 24 hours at this speed will cost 259.20 USDC](apps/web/public/caught.png)
